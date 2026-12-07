@@ -1,6 +1,6 @@
 # Chat-first Workbench: scope
 
-Status: **proposed** · Date: 2026-11-20 · Owner: Elizabeth Sall
+Status: **accepted** (#271) · Date: 2026-11-20 · Owner: Elizabeth Sall
 
 - **Kind:** scope. It changes the priorities of the [Workbench design](2026-10-02-netstead-workbench-design.md) and the
   [layout and editing design](2026-10-26-workbench-layout-and-editing-design.md). It reuses what exists rather than

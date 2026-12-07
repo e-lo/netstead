@@ -1,18 +1,39 @@
 # Requests for scripts/eval_nl_assistant.py, on the Leavenworth fixture, with the steps a correct plan has.
 #
-# Each case: `utterance`; optional `select_first` (link ids selected before asking); and either `no_calls = true`
-# (the model should only answer) or one or more [[case.expect]] tables, in order. In an expect table, `type` is the
-# Action type and every other key is a field (dotted for nested: "query.facility.name") that must match; strings
-# compare without case, spaces or dashes. Only the keys given are checked.
+# Each case has:
+#
+# - `utterance`: what the user types.
+# - `level`: the complexity level from the chat-first scope (docs/design/2026-11-20-chat-first-scope.md, section 2):
+#   `grammar` (the command grammar and verb lexicon should read it with no model), `intent` (one change or selection
+#   in looser words), `plan` (several steps, conditions or questions about the data), `code` (needs pycode) or
+#   `answer` (the assistant should only reply).
+# - optional `select_first`: link ids selected before asking.
+# - optional `pending`: the scope capability this case waits for (`lexicon`, `existing-check`, `node-selection`,
+#   `findings`, `cards`, `scenarios`, `pycode`, `units`). Pending cases describe the target behavior, may name
+#   Action types that do not exist yet, and are reported apart from the headline score.
+# - either `no_calls = true` (the model should only answer) or one or more [[case.expect]] tables, in order. In an
+#   expect table, `type` is the Action type and every other key is a field (dotted for nested:
+#   "query.facility.name") that must match; strings compare without case, spaces, dashes or underscores, and numbers within
+#   0.5%. Only the keys given are checked.
+#
+# Street facts used below: Pine Street (1 lane, 40.23 km/h) crosses Central Avenue and Price Avenue; Commercial Street
+# crosses 8th to 14th Street; Ski Hill Drive (2 lanes) crosses Prospect Street, West Center Street and Evans Street;
+# Cedar Street crosses Central Avenue and Price Avenue. Speeds are stored in km/h (25 mph = 40.23).
+
+# ---------------------------------------------------------------------------------------------------------------
+# grammar: map and selection commands the offline grammar reads today
+# ---------------------------------------------------------------------------------------------------------------
 
 [[case]]
 utterance = "color the links by lanes"
+level = "intent"
 [[case.expect]]
 type = "style"
 color_by = "lanes"
 
 [[case]]
 utterance = "color by lanes and zoom to the selection"
+level = "grammar"
 select_first = [1, 2]
 [[case.expect]]
 type = "style"
@@ -23,12 +44,14 @@ to_selection = true
 
 [[case]]
 utterance = "select Ski Hill Drive"
+level = "grammar"
 [[case.expect]]
 type = "select"
 "query.facility.name" = "Ski Hill Drive"
 
 [[case]]
 utterance = "select Cherry Street between Prospect Street and West Center Street, then save it as cherry"
+level = "intent"
 [[case.expect]]
 type = "select"
 "query.from_anchor" = "Prospect Street"
@@ -38,7 +61,297 @@ type = "save_selection"
 name = "cherry"
 
 [[case]]
+utterance = "select Ski Hill Drive and color by lanes"
+level = "grammar"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Ski Hill Drive"
+[[case.expect]]
+type = "style"
+color_by = "lanes"
+
+[[case]]
+utterance = "color by facility_type"
+level = "grammar"
+[[case.expect]]
+type = "style"
+color_by = "facility_type"
+
+[[case]]
+utterance = "width by lanes"
+level = "grammar"
+[[case.expect]]
+type = "style"
+width_by = "lanes"
+
+[[case]]
+utterance = "filter lanes >= 2"
+level = "grammar"
+[[case.expect]]
+type = "filter"
+"where.0.col" = "lanes"
+"where.0.op" = "gte"
+"where.0.val" = 2
+
+[[case]]
+utterance = "clear the filter"
+level = "grammar"
+[[case.expect]]
+type = "filter"
+
+[[case]]
+utterance = "zoom to link 170"
+level = "grammar"
+[[case.expect]]
+type = "navigate"
+"record.table" = "link"
+"record.id" = 170
+
+[[case]]
+utterance = "select Pine Street between Central Avenue and Price Avenue"
+level = "grammar"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+
+[[case]]
+utterance = "select Commercial Street between 8th Street and 12th Street and save the selection as downtown"
+level = "grammar"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Commercial Street"
+"query.from_anchor" = "8th Street"
+"query.to_anchor" = "12th Street"
+[[case.expect]]
+type = "save_selection"
+name = "downtown"
+
+[[case]]
+utterance = "set lanes to 2 on the selection"
+level = "grammar"
+select_first = [1, 2]
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "select Pine Street between Central Avenue and Price Avenue and set lanes to 2 on the selection"
+level = "grammar"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "select Cedar Street then color by free_speed then zoom to the selection"
+level = "grammar"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Cedar Street"
+[[case.expect]]
+type = "style"
+color_by = "free_speed"
+[[case.expect]]
+type = "navigate"
+to_selection = true
+
+[[case]]
+utterance = "set bike_facility to bike_lane on the selection"
+level = "grammar"
+select_first = [1, 2]
+[[case.expect]]
+type = "edit_cells"
+"values.bike_facility" = "bike_lane"
+
+# ---------------------------------------------------------------------------------------------------------------
+# grammar, pending the verb lexicon: domain verbs and value forms the scope's lexicon should read with no model
+# ---------------------------------------------------------------------------------------------------------------
+
+[[case]]
+utterance = "widen Pine Street from Central Avenue to Price Avenue to 2 lanes"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "widen Pine Street from 1 to 2 lanes"
+level = "grammar"
+pending = "existing-check"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "widen Pine Street from Central Avenue to Price Avenue from 1 to 2 lanes"
+level = "grammar"
+pending = "existing-check"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "widen Pine Street by 1 lane"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "add a lane to Pine Street between Central Avenue and Price Avenue"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "narrow Ski Hill Drive to 1 lane"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Ski Hill Drive"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 1
+
+[[case]]
+utterance = "road diet on Ski Hill Drive between Prospect Street and Evans Street"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Ski Hill Drive"
+"query.from_anchor" = "Prospect Street"
+"query.to_anchor" = "Evans Street"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 1
+"values.bike_facility" = "bike_lane"
+
+[[case]]
+utterance = "add bike lanes to Commercial Street"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Commercial Street"
+[[case.expect]]
+type = "edit_cells"
+"values.bike_facility" = "bike_lane"
+
+[[case]]
+utterance = "lower the speed on Cedar Street to 25 mph"
+level = "grammar"
+pending = "units"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Cedar Street"
+[[case.expect]]
+type = "edit_cells"
+"values.free_speed" = 40.23
+
+[[case]]
+utterance = "set the speed on Pine Street to 40 km/h"
+level = "grammar"
+pending = "units"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+[[case.expect]]
+type = "edit_cells"
+"values.free_speed" = 40
+
+[[case]]
+utterance = "remove parking on Commercial Street between 8th Street and 10th Street"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Commercial Street"
+"query.from_anchor" = "8th Street"
+"query.to_anchor" = "10th Street"
+[[case.expect]]
+type = "edit_cells"
+"values.parking" = "none"
+
+[[case]]
+utterance = "make Pine Street a tertiary road"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+[[case.expect]]
+type = "edit_cells"
+"values.facility_type" = "tertiary"
+
+[[case]]
+utterance = "Pine Street actually has 2 lanes"
+level = "grammar"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "signalize Pine Street and Central Avenue"
+level = "grammar"
+pending = "node-selection"
+[[case.expect]]
+type = "edit_cells"
+table = "node"
+"values.ctrl_type" = "signal"
+
+[[case]]
+utterance = "make Cedar Street and Central Avenue an all-way stop"
+level = "grammar"
+pending = "node-selection"
+[[case.expect]]
+type = "edit_cells"
+table = "node"
+"values.ctrl_type" = "stop_4_way"
+
+# ---------------------------------------------------------------------------------------------------------------
+# intent: one change or selection in looser words (a model today; some later from the lexicon)
+# ---------------------------------------------------------------------------------------------------------------
+
+[[case]]
 utterance = "only show links with 2 or more lanes"
+level = "intent"
 [[case.expect]]
 type = "filter"
 "where.0.col" = "lanes"
@@ -47,17 +360,20 @@ type = "filter"
 
 [[case]]
 utterance = "remove the filter"
+level = "intent"
 [[case.expect]]
 type = "filter"
 
 [[case]]
 utterance = "make the lines thicker where there are more lanes"
+level = "intent"
 [[case.expect]]
 type = "style"
 width_by = "lanes"
 
 [[case]]
 utterance = "fly to link 170"
+level = "intent"
 [[case.expect]]
 type = "navigate"
 "record.table" = "link"
@@ -65,6 +381,7 @@ type = "navigate"
 
 [[case]]
 utterance = "set the speed limit to 25 on the selected links"
+level = "intent"
 select_first = [1, 2]
 [[case.expect]]
 type = "edit_cells"
@@ -72,33 +389,473 @@ type = "edit_cells"
 
 [[case]]
 utterance = "delete the selected links"
+level = "intent"
 select_first = [5]
 [[case.expect]]
 type = "delete_rows"
 
 [[case]]
 utterance = "undo that last edit"
+level = "intent"
 [[case.expect]]
 type = "undo_edit"
 
 [[case]]
+utterance = "redo"
+level = "intent"
+[[case.expect]]
+type = "redo_edit"
+
+[[case]]
 utterance = "check the network for problems"
+level = "intent"
 [[case.expect]]
 type = "run_validation"
 
 [[case]]
-utterance = "what is a gore node?"
-no_calls = true
+utterance = "are there any errors in this network?"
+level = "intent"
+[[case.expect]]
+type = "run_validation"
 
 [[case]]
-utterance = "open my network from the desktop"
-no_calls = true
+utterance = "show me Pine Street"
+level = "intent"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
 
 [[case]]
-utterance = "select Ski Hill Drive and color by lanes"
+utterance = "grab the stretch of Pine from Central to Price"
+level = "intent"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+
+[[case]]
+utterance = "find Commercial St between 8th and 12th"
+level = "intent"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Commercial Street"
+"query.from_anchor" = "8th Street"
+"query.to_anchor" = "12th Street"
+
+[[case]]
+utterance = "highlight all the tertiary roads"
+level = "intent"
+[[case.expect]]
+type = "filter"
+"where.0.col" = "facility_type"
+"where.0.op" = "eq"
+"where.0.val" = "tertiary"
+
+[[case]]
+utterance = "shade the streets by speed"
+level = "intent"
+[[case.expect]]
+type = "style"
+color_by = "free_speed"
+
+[[case]]
+utterance = "color the intersections by control type"
+level = "intent"
+[[case.expect]]
+type = "style"
+node_color_by = "ctrl_type"
+
+[[case]]
+utterance = "hide the nodes"
+level = "intent"
+[[case.expect]]
+type = "style"
+"show.nodes" = false
+
+[[case]]
+utterance = "show which way the one-way streets go"
+level = "intent"
+[[case.expect]]
+type = "style"
+show_direction = true
+
+[[case]]
+utterance = "zoom out to the whole network"
+level = "intent"
+[[case.expect]]
+type = "navigate"
+to_network = true
+
+[[case]]
+utterance = "take me to node 1015"
+level = "intent"
+[[case.expect]]
+type = "navigate"
+"record.table" = "node"
+"record.id" = 1015
+
+[[case]]
+utterance = "deselect everything"
+level = "intent"
+[[case.expect]]
+type = "clear_selection"
+
+[[case]]
+utterance = "bring back the downtown selection"
+level = "intent"
+[[case.expect]]
+type = "use_selection"
+name = "downtown"
+
+[[case]]
+utterance = "make these two lanes"
+level = "intent"
+select_first = [1, 2]
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "these should be residential"
+level = "intent"
+select_first = [1, 2]
+[[case.expect]]
+type = "edit_cells"
+"values.facility_type" = "residential"
+
+[[case]]
+utterance = "get rid of link 170"
+level = "intent"
+[[case.expect]]
+type = "delete_rows"
+table = "link"
+
+[[case]]
+utterance = "bump Pine Street up to two lanes"
+level = "intent"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "beef up Pine between Central and Price"
+level = "intent"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "Pine needs another lane from Central to Price"
+level = "intent"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+
+[[case]]
+utterance = "slow down traffic on Cedar"
+level = "intent"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Cedar Street"
+[[case.expect]]
+type = "edit_cells"
+
+[[case]]
+utterance = "put a stop sign at Cedar and Price"
+level = "intent"
+pending = "node-selection"
+[[case.expect]]
+type = "edit_cells"
+table = "node"
+"values.ctrl_type" = "stop"
+
+[[case]]
+utterance = "the light at Pine and Central isn't really there, it's a 4-way stop"
+level = "intent"
+pending = "node-selection"
+[[case.expect]]
+type = "edit_cells"
+table = "node"
+"values.ctrl_type" = "stop_4_way"
+
+[[case]]
+utterance = "close Pine Street between Central Avenue and Price Avenue"
+level = "intent"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "delete_rows"
+
+[[case]]
+utterance = "make Commercial Street pedestrian only between 8th and 10th"
+level = "intent"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Commercial Street"
+"query.from_anchor" = "8th Street"
+"query.to_anchor" = "10th Street"
+[[case.expect]]
+type = "edit_cells"
+"values.allowed_uses" = "walk"
+
+[[case]]
+utterance = "save this as pine widening"
+level = "intent"
+select_first = [1, 2]
+[[case.expect]]
+type = "save_selection"
+name = "pine widening"
+
+# ---------------------------------------------------------------------------------------------------------------
+# plan: several steps, conditions, or questions about the data
+# ---------------------------------------------------------------------------------------------------------------
+
+[[case]]
+utterance = "color by speed, only show tertiary roads, and zoom to the whole network"
+level = "plan"
+[[case.expect]]
+type = "style"
+color_by = "free_speed"
+[[case.expect]]
+type = "filter"
+"where.0.col" = "facility_type"
+"where.0.val" = "tertiary"
+[[case.expect]]
+type = "navigate"
+to_network = true
+
+[[case]]
+utterance = "select Ski Hill Drive, set it to 30 km/h and check the network"
+level = "plan"
 [[case.expect]]
 type = "select"
 "query.facility.name" = "Ski Hill Drive"
 [[case.expect]]
+type = "edit_cells"
+"values.free_speed" = 30
+[[case.expect]]
+type = "run_validation"
+
+[[case]]
+utterance = "widen Pine Street from Central to Price to 2 lanes and add bike lanes on the same stretch"
+level = "plan"
+pending = "lexicon"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+"query.from_anchor" = "Central Avenue"
+"query.to_anchor" = "Price Avenue"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+[[case.expect]]
+type = "edit_cells"
+"values.bike_facility" = "bike_lane"
+
+[[case]]
+utterance = "select Commercial Street between 8th and 12th, remove the parking, and zoom to it"
+level = "plan"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Commercial Street"
+[[case.expect]]
+type = "edit_cells"
+"values.parking" = "none"
+[[case.expect]]
+type = "navigate"
+to_selection = true
+
+[[case]]
+utterance = "show only links faster than 45 km/h and color them by lanes"
+level = "plan"
+[[case.expect]]
+type = "filter"
+"where.0.col" = "free_speed"
+"where.0.op" = "gt"
+"where.0.val" = 45
+[[case.expect]]
 type = "style"
 color_by = "lanes"
+
+[[case]]
+utterance = "set every residential street to 40 km/h"
+level = "plan"
+[[case.expect]]
+type = "select"
+[[case.expect]]
+type = "edit_cells"
+"values.free_speed" = 40
+
+[[case]]
+utterance = "select Pine Street and Cedar Street and save them as school route"
+level = "plan"
+[[case.expect]]
+type = "select"
+[[case.expect]]
+type = "save_selection"
+name = "school route"
+
+[[case]]
+utterance = "undo the last two edits"
+level = "plan"
+[[case.expect]]
+type = "undo_edit"
+[[case.expect]]
+type = "undo_edit"
+
+[[case]]
+utterance = "which intersections have no control? suggest what they should be"
+level = "plan"
+pending = "findings"
+[[case.expect]]
+type = "suggest_fixes"
+rule = "missing_control"
+
+[[case]]
+utterance = "fix the intersections that are missing control"
+level = "plan"
+pending = "findings"
+[[case.expect]]
+type = "suggest_fixes"
+rule = "missing_control"
+
+[[case]]
+utterance = "where does a street go from 2 lanes to 1 without an intersection?"
+level = "plan"
+pending = "findings"
+[[case.expect]]
+type = "run_validation"
+
+[[case]]
+utterance = "every arterial without a signal where it meets a collector: suggest control"
+level = "plan"
+pending = "findings"
+[[case.expect]]
+type = "suggest_fixes"
+
+[[case]]
+utterance = "make a card called Pine Street widening for 2030 from these changes"
+level = "plan"
+pending = "cards"
+[[case.expect]]
+type = "make_card"
+project = "Pine Street widening"
+"tags.0" = "year:2030"
+
+[[case]]
+utterance = "start a 2030 build scenario from the base with the Pine Street widening card"
+level = "plan"
+pending = "scenarios"
+[[case.expect]]
+type = "start_scenario"
+
+[[case]]
+utterance = "widen Pine from Central to Price to 2 lanes, signalize Pine and Central, and make a 2030 card from it"
+level = "plan"
+pending = "cards"
+[[case.expect]]
+type = "select"
+"query.facility.name" = "Pine Street"
+[[case.expect]]
+type = "edit_cells"
+"values.lanes" = 2
+[[case.expect]]
+type = "edit_cells"
+table = "node"
+"values.ctrl_type" = "signal"
+[[case.expect]]
+type = "make_card"
+
+# ---------------------------------------------------------------------------------------------------------------
+# code: changes no declarative change type expresses (pycode:netstead, once built)
+# ---------------------------------------------------------------------------------------------------------------
+
+[[case]]
+utterance = "split every link longer than 2 km at its midpoint"
+level = "code"
+pending = "pycode"
+[[case.expect]]
+type = "propose_pycode"
+
+[[case]]
+utterance = "renumber the new links so they start at 100000"
+level = "code"
+pending = "pycode"
+[[case.expect]]
+type = "propose_pycode"
+
+[[case]]
+utterance = "set capacity to 1800 per lane on every link"
+level = "code"
+pending = "pycode"
+[[case.expect]]
+type = "propose_pycode"
+
+[[case]]
+utterance = "merge the two nodes closer than 5 meters on Commercial Street"
+level = "code"
+pending = "pycode"
+[[case.expect]]
+type = "propose_pycode"
+
+# ---------------------------------------------------------------------------------------------------------------
+# answer: the assistant should only reply
+# ---------------------------------------------------------------------------------------------------------------
+
+[[case]]
+utterance = "what is a gore node?"
+level = "answer"
+no_calls = true
+
+[[case]]
+utterance = "open my network from the desktop"
+level = "answer"
+no_calls = true
+
+[[case]]
+utterance = "what does GMNS stand for?"
+level = "answer"
+no_calls = true
+
+[[case]]
+utterance = "what's the difference between a fix and a project?"
+level = "answer"
+no_calls = true
+
+[[case]]
+utterance = "thanks!"
+level = "answer"
+no_calls = true
+
+[[case]]
+utterance = "improve the network"
+level = "answer"
+no_calls = true
+
+[[case]]
+utterance = "make it better"
+level = "answer"
+no_calls = true
