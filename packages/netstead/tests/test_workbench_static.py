@@ -1191,6 +1191,8 @@ def test_setup_wizard_writes_select_only_through_selection_write():
     assert "selectionWrite(found.select, chosenPair(), aiChanged())" in setup
     assert "withAIDefault(answers, { aiChanged: aiChanged()" in setup
     assert "remoteOffText(initial.allowRemote" in setup
+    assert "aiStepChanged({ fresh: freshInstall, savedChoice" in setup and "aiTouched" not in setup
+    assert "freshInstall = isFreshInstall(saved.state, savedChoice)" in setup
 
 
 @pytest.mark.parametrize(

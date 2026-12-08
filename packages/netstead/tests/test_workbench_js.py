@@ -1998,6 +1998,72 @@ def test_setup_first_run_or_changed_ai_step_writes_its_defaults(node_module):
     }
 
 
+_SETUP_RUN = ["initialAnswers", "settingWrites", "selectionWrite", "withAIDefault", "aiStepChanged", "isFreshInstall"]
+
+
+def _click_through(node_module, *, state, select, saved_choice, choice, provider=None):
+    # What a user who clicks Next through every step writes: the Settings step's writes and the [select] write.
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        f" const fresh = isFreshInstall({state}, {saved_choice});"
+        f" const changed = aiStepChanged({{fresh, savedChoice: {saved_choice}, choice: {choice},"
+        f"  savedProvider: {select}.provider, provider: {provider or 'null'}}});"
+        f" const after = withAIDefault(a, {{aiChanged: changed, aiChoice: {choice}}});"
+        " return {fresh, settings: settingWrites(a, after),"
+        f"  select: selectionWrite({select}, {{provider: 'ollama', model: 'qwen3:4b'}}, changed)}}; }})()"
+    )
+    return node_module("setupmodel.js", _SETUP_RUN, expr)
+
+
+def test_setup_upgrader_clicking_through_writes_nothing(node_module):
+    # Configured before onboarding existed: qwen3:8b selected, allow_remote true, no onboarding state.
+    got = _click_through(
+        node_module,
+        state="null",
+        select="{provider: 'ollama', model: 'qwen3:8b'}",
+        saved_choice="'local'",
+        choice="'local'",
+    )
+    assert got == {"fresh": False, "settings": [], "select": None}
+
+
+def test_setup_upgrader_on_a_cloud_model_clicking_through_writes_nothing(node_module):
+    expr = (
+        "aiStepChanged({fresh: isFreshInstall(null, 'cloud'), savedChoice: 'cloud', choice: 'cloud',"
+        " savedProvider: 'anthropic', provider: 'anthropic'})"
+    )
+    assert node_module("setupmodel.js", _SETUP_RUN, expr) is False
+
+
+def test_setup_true_first_run_writes_the_recommendation(node_module):
+    # No onboarding state and no model chosen (the stub): the preselected local model and its defaults are saved.
+    got = _click_through(
+        node_module, state="null", select="{provider: 'stub', model: null}", saved_choice="null", choice="'local'"
+    )
+    assert got == {
+        "fresh": True,
+        "settings": [{"key": "llm.allow_remote", "value": False}],
+        "select": {"provider": "ollama", "model": "qwen3:4b"},
+    }
+
+
+def test_setup_ai_step_changed_compares_with_the_saved_answer(node_module):
+    cases = [
+        "{fresh: false, savedChoice: null, choice: 'none'}",  # Not now on a stub: same as before
+        "{fresh: false, savedChoice: null, choice: null}",
+        "{fresh: false, savedChoice: 'local', choice: 'cloud', provider: 'anthropic'}",
+        "{fresh: false, savedChoice: 'cloud', choice: 'cloud', savedProvider: 'anthropic', provider: 'openai'}",
+        "{fresh: true, savedChoice: null, choice: 'none'}",
+    ]
+    expr = "[" + ", ".join(f"aiStepChanged({c})" for c in cases) + "]"
+    assert node_module("setupmodel.js", ["aiStepChanged"], expr) == [False, False, True, True, True]
+    expr = (
+        "[isFreshInstall(null, null), isFreshInstall({setup: null}, null), isFreshInstall(null, 'local'),"
+        " isFreshInstall({setup: 'skipped'}, null)]"
+    )
+    assert node_module("setupmodel.js", ["isFreshInstall"], expr) == [True, True, False, False]
+
+
 def test_setup_select_is_written_only_when_it_differs(node_module):
     expr = (
         "[selectionWrite({provider: 'anthropic', model: 'claude-opus-5-5'},"

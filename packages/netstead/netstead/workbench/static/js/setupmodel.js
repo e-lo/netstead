@@ -47,8 +47,23 @@ export function settingWrites(initial, answers) {
     .map(([name, key]) => ({ key, value: answers[name] }));
 }
 
-// The [select] pair to write after the AI step, or null. Only when the user changed the AI step in this run (or it is
-// the first run) and the pair differs from `current`: clicking through a re-run keeps the model already chosen.
+// Whether the AI step's answer counts as a change, so that its model and its default for what may leave this computer
+// are written. A fresh install (no setup state and no model chosen: `savedChoice` null) takes the wizard's
+// recommendation. Otherwise, an upgrader included, only an answer that differs from the saved one counts: another
+// choice, or another provider than `savedProvider` (the saved [select] provider). No choice is the same as "none".
+export function aiStepChanged({ fresh, savedChoice, choice, savedProvider = null, provider = null }) {
+  if (fresh) return true;
+  if ((choice ?? "none") !== (savedChoice ?? "none")) return true;
+  return provider !== null && provider !== savedProvider;
+}
+
+// Whether this is a fresh install: no onboarding state yet and no model chosen (savedChoice null: unset or the stub).
+export function isFreshInstall(state, savedChoice) {
+  return !(state && state.setup) && savedChoice === null;
+}
+
+// The [select] pair to write after the AI step, or null. Only when the AI step changed (aiStepChanged) and the pair
+// differs from `current`: clicking through keeps the model already chosen.
 export function selectionWrite(current, pair, aiChanged) {
   if (!aiChanged || !pair) return null;
   if (current && current.provider === pair.provider && current.model === pair.model) return null;
@@ -89,8 +104,8 @@ export function allowRemoteFor(aiChoice, baseUrl = "") {
   return null;
 }
 
-// The Settings step's answers with the AI step's default for llm.allow_remote applied, only when the AI choice
-// changed in this run (or it is the first run): a re-run that leaves the AI step alone keeps allow_remote as it is.
+// The Settings step's answers with the AI step's default for llm.allow_remote applied, only when the AI step changed
+// (aiStepChanged): clicking through it keeps allow_remote as it is.
 export function withAIDefault(answers, { aiChanged, aiChoice, baseUrl = "" }) {
   if (!aiChanged) return answers;
   const allow = allowRemoteFor(aiChoice, baseUrl);

@@ -1,10 +1,10 @@
 // The first-run setup wizard (#setup, a native <dialog>): Welcome · AI · Settings · Tour. It opens over the start screen
 // on first launch (no onboarding state yet) and from Help → Run setup again. The AI step reuses the Language models
 // panel's key form, pull and connection test (llm.js); the Settings step writes changed answers with set_setting at
-// user scope. A re-run writes only what the user changes: the AI step's model and its default for what may leave this
-// computer apply only when the AI step changed in this run (or on the first run). Close saves where the user was (the
-// step stays in this browser's localStorage; the state file has no step); Skip records "skipped". Decisions live in
-// setupmodel.js.
+// user scope. Only what the user changes is written: the AI step's model and its default for what may leave this
+// computer apply only when the AI answer differs from the saved one, or on a fresh install (aiStepChanged). Close
+// saves where the user was (the step stays in this browser's localStorage; the state file has no step); Skip records
+// "skipped". Decisions live in setupmodel.js.
 import { dispatch, getJSON, sendJSON } from "./api.js";
 import { $, esc, toast } from "./dom.js";
 import { hub } from "./hub.js";
@@ -12,7 +12,7 @@ import { icon } from "./icons.js";
 import { refreshLLM, renderKeyForm, setLLMWaiting, startPull, testConnection } from "./llm.js";
 import { trapTab } from "./modal.js";
 import {
-  STEPS, aiPath, containerBaseUrl, initialAnswers, leaveChoice, remoteOffText, selectionWrite, settingWrites,
+  STEPS, aiPath, aiStepChanged, containerBaseUrl, initialAnswers, isFreshInstall, leaveChoice, remoteOffText, selectionWrite, settingWrites,
   shouldOpen, showSpending, waitingText, withAIDefault, withLeaveChoice,
 } from "./setupmodel.js";
 
@@ -28,8 +28,9 @@ let found = null;     // the last /api/setup/probe reply: {probe, recommendation
 let llm = null;       // the last /api/llm/providers snapshot (status only, never a key)
 let step = STEPS[0];
 let aiChoice = null;  // "local" | "cloud" | "gateway" | "none" | null (nothing picked: same as Not now)
-let aiTouched = false; // the user changed the AI step (choice, provider or gateway) since setup last ended
-let firstRun = false; // no setup finished, skipped or waiting yet: the wizard's recommendations apply
+let savedChoice = null; // the AI choice the saved [select] stands for (choiceFromSelection), read at open
+let savedProvider = null; // the saved [select] provider, read at open (a write in this run doesn't change it)
+let freshInstall = false; // no setup state and no model chosen yet: the wizard's recommendations apply
 let waitingOn = null; // "ollama" | "key" | null
 let noteKind = null;  // "it" | "budget": the note shown in #setup-note
 let gatewayUrl = "";  // the gateway address saved in this run
@@ -90,8 +91,10 @@ export async function openSetup(at = null) {
   answers = { ...initial };
   allowedRoots = [...settings.values.io.allowed_roots];
   leaveTouched = false;
-  firstRun = !(saved.state && saved.state.setup);
-  aiChoice ??= choiceFromSelection();
+  savedChoice = choiceFromSelection();
+  savedProvider = found.select.provider;
+  freshInstall = isFreshInstall(saved.state, savedChoice);
+  aiChoice ??= savedChoice;
   const kept = storage("local")?.getItem(STEP_KEY);
   go(at || (STEPS.includes(kept) ? kept : STEPS[0]));
 }
@@ -121,7 +124,6 @@ async function closeKeepingPlace() {
 // Setup ended: the next Run setup again starts from the saved settings, not this run's AI answer.
 function forgetRun() {
   aiChoice = null;
-  aiTouched = false;
 }
 
 async function skipAll() {
@@ -176,7 +178,7 @@ function renderAI() {
   const parts = [probe.ram_gb ? `${probe.ram_gb} GB memory` : null, probe.gpu && probe.gpu !== "apple" ? probe.gpu : null];
   $("setup-machine").textContent = `This computer: ${parts.filter(Boolean).join(", ") || "memory unknown"}. ${rec.reason}`;
   $("setup-local-label").textContent = rec.intent ? "Local model (Ollama), recommended" : "Local model (Ollama)";
-  if (aiChoice === null && rec.intent && firstRun) aiChoice = "local";
+  if (aiChoice === null && rec.intent && freshInstall) aiChoice = "local";
   pick("setup-ai", aiChoice);
   renderAIPane();
 }
@@ -333,7 +335,6 @@ async function saveGatewayUrl() {
   if (!url) { $("setup-gateway-url").focus(); return; }
   await setUserSetting("llm.openai.base_url", url);
   gatewayUrl = url;
-  aiTouched = true;
   llm = await getJSON("/api/llm/providers");
   renderGateway();
 }
@@ -354,7 +355,10 @@ function chosenPair() {
   return row ? { provider, model: row.default_model } : null;
 }
 
-const aiChanged = () => firstRun || aiTouched;
+const aiChanged = () => {
+  const provider = aiChoice === "cloud" ? $("setup-provider").value || null : aiChoice === "gateway" ? "openai" : null;
+  return aiStepChanged({ fresh: freshInstall, savedChoice, choice: aiChoice, savedProvider, provider });
+};
 
 async function writeSelection() {
   const pair = selectionWrite(found.select, chosenPair(), aiChanged());
@@ -460,7 +464,6 @@ export function wireSetup() {
   $("setup-next").onclick = guard(onNext);
   $("setup-ai-choice").onchange = e => {
     aiChoice = e.target.value;
-    aiTouched = true;
     if (waitingOn && !(aiChoice === "local" && waitingOn === "ollama") && !(aiChoice === "cloud" && waitingOn === "key")) {
       waitingOn = null;
     }
@@ -475,7 +478,7 @@ export function wireSetup() {
     waitingOn = e.target.value === "ask" ? "key" : null;
     renderAIPane();
   };
-  $("setup-provider").onchange = () => { aiTouched = true; renderAIPane(); };
+  $("setup-provider").onchange = () => renderAIPane();
   $("setup-recheck").onclick = guard(recheck);
   $("setup-pull").onclick = guard(pullRecommended);
   $("setup-ollama-save").onclick = guard(saveOllamaUrl);

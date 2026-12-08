@@ -37,8 +37,9 @@ budget note only.
   lists usable providers only, as before.
 - The wizard shows the allowed folders (`io.allowed_roots`) read-only, with an ⓘ pointing to `netstead setup`: the
   action API refuses that key at every scope, so the Workbench can't save it.
-- Re-running setup writes only what the user changes: `[select]` and the AI step's default for "What may leave this
-  computer" apply only when the AI step changed in this run, or on the first run.
+- The wizard writes only what the user changes: `[select]` and the AI step's default for "What may leave this
+  computer" apply only when the AI answer differs from the saved `[select]`, or on a fresh install (no onboarding
+  state and no model chosen). An upgrader with a model already configured is not a fresh install.
 
 ## Global Constraints
 
