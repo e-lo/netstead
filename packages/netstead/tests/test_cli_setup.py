@@ -82,6 +82,30 @@ def test_cloud_provider_asks_spending_and_names_set_key(isolated: Path, monkeypa
     assert "cost_guard_usd = 2.5" in text and "monthly_cap_usd = 30" in text
 
 
+@pytest.fixture
+def cloud_selected(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("NETSTEAD_SELECT__PROVIDER", "anthropic")
+    monkeypatch.setattr("netstead.llm.secrets.SecretStore.lookup", lambda self, slot: None)
+
+
+def test_monthly_cap_blank_keeps_it_and_none_removes_it(isolated: Path, cloud_selected: None) -> None:
+    (isolated / "config.toml").write_text("[assistant]\nmonthly_cap_usd = 30.0\n")
+    result = runner.invoke(app, ["setup"], input="\n\n\n\n\n\n")
+    assert result.exit_code == 0, result.output
+    assert "Monthly cap ('none' to remove)" in result.stdout and "blank for none" not in result.stdout
+    assert "monthly_cap_usd = 30" in config_text(isolated)
+    result = runner.invoke(app, ["setup"], input="\n\nnone\n\n\n\n")
+    assert result.exit_code == 0, result.output
+    assert "monthly_cap_usd" not in config_text(isolated)
+
+
+def test_cost_guard_asks_again_for_none(isolated: Path, cloud_selected: None) -> None:
+    result = runner.invoke(app, ["setup"], input="\nnone\n3\n\n\n\n\n")
+    assert result.exit_code == 0, result.output
+    assert "enter a dollar amount of 0 or more\n" in result.stdout
+    assert "cost_guard_usd = 3" in config_text(isolated)
+
+
 def test_budget_note_needs_provider_and_model() -> None:
     result = runner.invoke(app, ["setup", "--budget-note"])
     assert result.exit_code == 2

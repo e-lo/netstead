@@ -60,12 +60,18 @@ def _leave_level(llm: Any) -> int:
     return 3 if llm.quality.project_context == "on" else 2
 
 
-def _ask_float(label: str, current: float | None) -> float | None:
-    """Ask for a USD amount; blank or ``none`` means no limit (``None``). Asks again on bad input."""
+def _ask_float(label: str, current: float | None, *, removable: bool) -> float | None:
+    """Ask for a USD amount; blank keeps ``current``. Asks again on bad input.
+
+    With ``removable``, ``none`` removes the limit (``None``); otherwise only an amount is accepted.
+    """
     default = "" if current is None else f"{current:g}"
+    retry = "enter a dollar amount of 0 or more" + (", or 'none' to remove the limit" if removable else "")
     while True:
         text = str(typer.prompt(label, default=default, show_default=bool(default))).strip()
-        if text.lower() in ("", "none"):
+        if not text:
+            return current
+        if removable and text.lower() == "none":
             return None
         try:
             value = float(text)
@@ -73,7 +79,7 @@ def _ask_float(label: str, current: float | None) -> float | None:
             value = -1.0
         if value >= 0:
             return value
-        typer.echo("enter a dollar amount of 0 or more, or leave blank for none")
+        typer.echo(retry)
 
 
 def _ask_settings(registry: Any, settings: Any) -> dict[str, Any]:
@@ -99,10 +105,10 @@ def _ask_settings(registry: Any, settings: Any) -> dict[str, Any]:
     if info is not None and info.kind == "remote":
         assistant = settings.assistant
         typer.echo(f"\nSpending limits for {info.label} (US dollars)")
-        guard = _ask_float("Ask before a single request costs more than", assistant.cost_guard_usd)
+        guard = _ask_float("Ask before a single request costs more than", assistant.cost_guard_usd, removable=False)
         if guard is not None and guard != assistant.cost_guard_usd:
             changes["assistant.cost_guard_usd"] = guard
-        cap = _ask_float("Monthly cap (blank for none)", assistant.monthly_cap_usd)
+        cap = _ask_float("Monthly cap ('none' to remove)", assistant.monthly_cap_usd, removable=True)
         if cap != assistant.monthly_cap_usd:
             changes["assistant.monthly_cap_usd"] = cap
         if not registry.secrets.status(registry.slot(provider))["configured"]:
