@@ -94,6 +94,7 @@ Records on a branch go here, then move to the tables above when they merge.
 | Record | Kind | Date | Status | Notes |
 |---|---|---|---|---|
 | [First-run setup and tours](2026-12-08-first-run-onboarding-design.md) | design | 12-08 | accepted | setup wizard (AI, settings), IT and budget notes, click tour now; chat tour with the chat panel |
+| [First-run setup and click tour, Phase 1](2026-12-08-first-run-onboarding-plan.md) | plan | 12-08 | accepted | 12 tasks |
 
 | Record | Kind | Branch | Status | Notes |
 |---|---|---|---|---|
