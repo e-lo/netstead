@@ -147,7 +147,7 @@ def test_each_layer_is_a_row_with_an_eye_and_links_and_nodes_have_a_by_picker_an
 
 
 def test_the_card_hides_in_table_view_because_it_lives_in_the_map_wrap():
-    wrap = HTML[HTML.index('<div id="mapwrap">') : HTML.index('id="split-handle"')]
+    wrap = HTML[HTML.index('<div id="mapwrap"') : HTML.index('id="split-handle"')]
     assert 'id="layers-card"' in wrap
     assert '#stage[data-mode="table"] #mapwrap { display:none; }' in CSS
     assert re.search(r"#layers-card \{[^}]*max-height", CSS) and "overflow:auto" in CSS

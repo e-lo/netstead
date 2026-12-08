@@ -505,7 +505,7 @@ def test_validate_groups_repeated_structural_findings_and_offers_zoom_to():
 def test_map_popovers_sit_over_the_map_not_inside_it():
     # MapLibre's container clips (overflow:hidden); a popover inside it lost its bottom in Split view.
     html = (STATIC_DIR / "index.html").read_text()
-    wrap = html[html.index('<div id="mapwrap">') : html.index('id="split-handle"')]
+    wrap = html[html.index('<div id="mapwrap"') : html.index('id="split-handle"')]
     map_el = wrap[wrap.index('<div id="map">') : wrap.index('<div id="map-overlay">')]
     overlay = wrap[wrap.index('<div id="map-overlay">') :]
     for element_id in ("map-btns", "layers-card"):
@@ -1165,3 +1165,10 @@ def test_setup_wizard_reuses_the_language_models_panel():
     assert 'type="password"' not in setup  # the key field is llm.js's, imported, not copied
     assert '"netstead-it-note.txt"' in setup and '"netstead-budget-note.txt"' in setup
     assert 'scope: "user"' in setup and '"/api/setup/state"' in setup
+
+
+def test_every_click_tour_target_exists(node_module):
+    targets = node_module("tourclick.js", ["CLICK_TOUR"], "CLICK_TOUR.map(s => s.target)")
+    sources = [(STATIC_DIR / "index.html").read_text()] + [p.read_text() for p in JS_DIR.glob("*.js")]
+    for target in targets:
+        assert any(f'data-tour="{target}"' in src for src in sources), f"no data-tour={target!r} in the Workbench"

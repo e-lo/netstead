@@ -19,6 +19,9 @@ This file is for the **netstead** package only. The underlying generic engine `c
   Copy and Save, and saves only the settings that changed. Close keeps your place; Skip doesn't ask again. While setup
   waits on IT or a key, the robot's tooltip says so and a click resumes it. The life-buoy is now a Help menu:
   Documentation, Run setup again, Take the click tour.
+- **Workbench spotlight tour engine and the click tour's steps.** A dimmed overlay with a cut-out around each step's
+  `data-tour` target and a one-line bubble (Next, Show me, Skip; Escape skips). Doing steps finish on the real event
+  (a color-by change, Details opening, a staged edit, validation, a card or an undo). Starting it comes next.
 - **`llm.allow_remote` turns cloud providers off, enforced.** When false, the registry refuses to build any provider
   whose endpoint is not on this machine (`RemoteNotAllowed`), makes no request to one, and marks it unusable in the
   status rows. New spending settings `assistant.cost_guard_usd` (default 1.0) and `assistant.monthly_cap_usd`.

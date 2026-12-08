@@ -982,7 +982,7 @@ def test_settings_switches_save_what_is_on_screen_and_list_only_offerable_action
 ICON_NAMES = [
     "undo", "redo", "gear", "terminal", "code", "save", "folder-open", "play", "download", "check-circle",
     "alert-triangle", "x-circle", "circle", "filter", "x", "chevron-down", "layers", "crosshair", "grip", "life-buoy",
-    "target", "sparkles",
+    "target", "sparkles", "skip-forward", "arrow-right", "mouse-pointer-click",
 ]  # fmt: skip
 
 
@@ -2030,3 +2030,89 @@ def test_setup_robot_tooltip_appends_the_waiting_text(node_module):
     expr = "llmStatus({provider: 'stub', waiting: 'Waiting on an API key'}).text"
     got = node_module("llmstatus.js", ["llmStatus"], expr)
     assert got == "Language model: Offline (pattern) — offline pattern parser only. Waiting on an API key."
+
+
+# --- the spotlight tour (tourmodel.js, tourclick.js) ---
+
+_TOUR_STEPS = (
+    "[{id: 'a', target: 'a', text: 'A', finish: 'next'},"
+    " {id: 'b', target: 'b', text: 'B', finish: {hub: 'core.details_shown'}},"
+    " {id: 'c', target: 'c', text: 'C', finish: {history: ['x.made', 'undo_edit']}},"
+    " {id: 'd', target: 'd', text: 'D', finish: {history: 'style'}}]"
+)
+_TOUR = ["start", "advance", "skip", "onEvent", "persisted", "resumeIndex"]
+
+
+def test_tour_on_event_advances_only_on_the_matching_event(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS}, 1);"
+        " return [onEvent(s, {hub: 'core.other'}).index, onEvent(s, {history: 'core.details_shown'}).index,"
+        " onEvent(s, {hub: 'core.details_shown'}).index, onEvent(start("
+        f"{_TOUR_STEPS}, 3), {{history: 'style'}}).status]; }})()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [1, 1, 2, "done"]
+
+
+def test_tour_history_list_matches_either_type(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS}, 2);"
+        " return [onEvent(s, {history: 'x.made'}).index, onEvent(s, {history: 'undo_edit'}).index,"
+        " onEvent(s, {history: 'edit_cells'}).index]; })()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [3, 3, 2]
+
+
+def test_tour_next_steps_ignore_events(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS});"
+        " return [onEvent(s, {hub: 'core.details_shown'}).index, onEvent(s, {history: 'style'}).index,"
+        " advance(s).index]; })()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [0, 0, 1]
+
+
+def test_tour_persisted_and_resume(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS}, 3);"
+        " return [persisted(s), persisted(advance(s)), persisted(skip(s)), skip(s).status,"
+        " resumeIndex('step:3'), resumeIndex('done'), resumeIndex('skipped'), resumeIndex(null),"
+        f" start({_TOUR_STEPS}, 9).index, onEvent(skip(s), {{history: 'style'}}).status]; }})()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [
+        "step:3",
+        "done",
+        "skipped",
+        "skipped",
+        3,
+        0,
+        0,
+        0,
+        0,
+        "skipped",
+    ]
+
+
+def test_tour_click_tour_has_the_eight_steps(node_module):
+    steps = node_module("tourclick.js", ["CLICK_TOUR"], "CLICK_TOUR")
+    assert [s["id"] for s in steps] == ["map", "layers", "details", "edit", "changes", "validate", "card", "next"]
+    for s in steps:
+        assert "\n" not in s["text"] and len(s["text"]) <= 120, s["id"]
+        assert s["target"]
+    finish = {s["id"]: s["finish"] for s in steps}
+    assert finish == {
+        "map": "next",
+        "layers": {"history": "style"},
+        "details": {"hub": "core.details_shown"},
+        "edit": {"history": "edit_cells"},
+        "changes": "next",
+        "validate": {"history": "run_validation"},
+        "card": {"history": ["project_cards.card_from_changes", "undo_edit"]},
+        "next": "next",
+    }
+
+
+def test_tour_card_step_names_only_discarding_without_the_cards_plugin(node_module):
+    expr = "[clickTour({cards: true}), clickTour({cards: false})].map(t => t.find(s => s.id === 'card').text)"
+    with_cards, without = node_module("tourclick.js", ["clickTour"], expr)
+    assert "a card" in with_cards
+    assert "a card" not in without and "discard" in without

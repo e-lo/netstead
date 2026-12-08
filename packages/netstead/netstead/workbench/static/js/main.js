@@ -31,6 +31,7 @@ import { onSettingsHistory, registerSection, wireSettings } from "./settings.js"
 import { initSetup, wireSetup } from "./setup.js";
 import { activeSelection, store } from "./store.js";
 import { onFocusChanged, onNetworkChanged, onNetworkEdited, refreshRows, restoreViewMode, syncScopeControls, tableVisible, wireTable } from "./table.js";
+import { tourEvent } from "./tour.js";
 import { wireDetailsPanel } from "./detailspanel.js";
 import { wireTooltip } from "./tooltip.js";
 import { onWizardJob, wireWizard } from "./wizard.js";
@@ -308,6 +309,7 @@ async function boot() {
     state: e => { if (mapReady) onState(e.state); else store.set({ server: e.state }); },
     history: e => { showEntry(e.entry); rememberRecent(e.entry); onHistoryEntry(e.entry); onSettingsHistory(e.entry);
       onSettingChanged(e.entry).catch(err => toast(err.message)); hub.emit("core.history", e.entry);
+      if (e.entry.ok) tourEvent({ history: e.entry.action.type }); // a running tour's doing step may finish on it
     },
     navigate: e => { if (mapReady) onNavigate(e); },
     job: e => { onJob(e.job); onEditJob(e.job); onWizardJob(e.job); onLLMJob(e.job); hub.emit("core.job", e.job); },

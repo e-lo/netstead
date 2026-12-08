@@ -11,6 +11,7 @@ import {
   isStaged, redoBlocked, shouldApplyOnLeave, stagedCells, undoBlocked,
 } from "./editmodel.js";
 import { deleteRecord, openFixEditor } from "./fixeditor.js";
+import { hub } from "./hub.js";
 import { store } from "./store.js";
 
 const DETAILS_HINT = '<span class="empty">Click a link or node on the map, or a row in the table.</span>';
@@ -27,8 +28,10 @@ let detailsShown = Promise.resolve();
 // The last showDetails render (a command that opens the editor in Details waits for it).
 export const detailsSettled = () => detailsShown;
 
+// Emits hub "core.details_shown" ({table, id}): the click tour's Details step finishes on it.
 export function showDetails(table, id) {
   detailsShown = renderDetails(table, id);
+  hub.emit("core.details_shown", { table, id });
   return detailsShown;
 }
 

@@ -44,7 +44,7 @@
         </div>
       </span>
       <button id="jobs-btn" class="mini ghost" data-tip="Background jobs" aria-label="Background jobs"><span data-icon="play"></span><span id="jobs-count" class="pcount">0</span></button>
-      <span id="help-wrap">
+      <span id="help-wrap" data-tour="next">
         <button id="help-link" class="iconbtn" data-icon="life-buoy" data-tip="Help" aria-label="Help" aria-haspopup="menu" aria-controls="help-menu" aria-expanded="false"></button>
         <div id="help-menu" role="menu" aria-label="Help" hidden>
           <a role="menuitem" id="help-docs" href="https://e-lo.github.io/netstead/netstead/cookbook/workbench/" target="_blank" rel="noopener">Documentation</a>
@@ -115,7 +115,7 @@
       </div>
     </div>
     </section>
-    <section class="dock-pane" id="dock-edit" data-panel="edit" role="tabpanel" aria-labelledby="dtab-edit" hidden>
+    <section class="dock-pane" id="dock-edit" data-tour="card" data-panel="edit" role="tabpanel" aria-labelledby="dtab-edit" hidden>
       <div class="label">Changes <button class="iconbtn" id="ed-info" data-icon="info" aria-label="About the Changes pane" data-tip="Every change to this network since it was opened, newest first: your edits, Python's and any plugin's. A change is staged (applied in this session, not saved) until Save a copy writes it. Tick changes to undo them, save a copy or make a card; click one to see its record. Undo reverses your newest change. The strip at the bottom is the session history (every action)."></button></div>
       <div class="row wrap"><button class="iconbtn" id="ed-undo" data-icon="undo" data-tip="Undo last change" aria-label="Undo last change" disabled></button>
         <button class="iconbtn" id="ed-redo" data-icon="redo" data-tip="Redo" aria-label="Redo" disabled></button>
@@ -126,13 +126,13 @@
         <button class="iconbtn" id="ed-undo-sel" disabled aria-label="Undo selected" data-tip="Undo selected"><span data-icon="list-x"></span></button>
         <button class="iconbtn" id="ed-save-sel" aria-label="Save a copy" data-tip="Save a copy…: writes the network with every staged change as a new copy"><span data-icon="save"></span></button>
         <button class="iconbtn" id="ed-card" disabled aria-label="Make a card" data-tip="Make a card…: needs the project-cards plugin"><span data-icon="cards"></span></button></div>
-      <div id="ed-list"><span class="empty">No changes yet.</span></div>
+      <div id="ed-list" data-tour="changes"><span class="empty">No changes yet.</span></div>
       <div class="label">Edit warnings <span id="iss-edit-count" class="pcount">0</span></div>
       <div id="iss-edit"></div>
     </section>
     <section class="dock-pane" id="dock-validate" data-panel="validate" role="tabpanel" aria-labelledby="dtab-validate" hidden>
       <div id="iss-fixer"></div>
-      <div class="row wrap"><button class="iconbtn" id="iss-run" data-icon="play" data-tip="Run validation" aria-label="Run validation"></button>
+      <div class="row wrap"><button class="iconbtn" id="iss-run" data-tour="validate" data-icon="play" data-tip="Run validation" aria-label="Run validation"></button>
         <a class="iconbtn off" id="iss-report" data-icon="download" data-tip="Export report (HTML)" aria-label="Export report (HTML)" href="#" aria-disabled="true" tabindex="-1"></a>
         <span id="iss-status" class="diag" role="status">Not validated yet.</span></div>
       <div class="iss-filters">
@@ -160,7 +160,7 @@
   <div id="side-handle" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabindex="0"
        aria-valuemin="240" aria-valuemax="720" aria-valuenow="330" title="Drag to resize; double-click to reset"><span data-icon="grip"></span></div>
   <div id="stage" data-mode="map">
-    <div id="mapwrap">
+    <div id="mapwrap" data-tour="map">
       <div id="map"><div id="boxsel"></div></div>
       <!-- Over the map, not inside it: MapLibre's container clips (overflow:hidden), so in Split view a popover
            taller than the shrunken map lost its bottom. The overlay passes pointer events through to the map. -->
@@ -170,7 +170,7 @@
         <button class="iconbtn" id="btn-fitnet" data-tip="Zoom to full network" aria-label="Zoom to full network">&#9974;</button>
         <button class="iconbtn" id="btn-fitsel" data-tip="Zoom to selection" aria-label="Zoom to selection">&#9673;</button>
       </div>
-      <div id="layers-card" class="lcard" data-open="true">
+      <div id="layers-card" class="lcard" data-open="true" data-tour="layers">
         <button id="layers-toggle" class="iconbtn" data-icon="layers" data-tip="Layers and legend" data-tip-side="right"
                 aria-label="Layers and legend" aria-expanded="true" aria-controls="layers-body"></button>
         <div id="layers-body" role="group" aria-label="Layers and legend">
@@ -266,7 +266,7 @@
   </div>
   <div id="details-handle" role="separator" aria-orientation="vertical" aria-label="Resize details panel" tabindex="0"
        aria-valuemin="260" aria-valuemax="640" aria-valuenow="320" title="Drag to resize; double-click to reset"><span data-icon="grip"></span></div>
-  <aside id="details-panel" aria-labelledby="details-title" hidden>
+  <aside id="details-panel" aria-labelledby="details-title" data-tour="details" hidden>
     <div class="dp-head"><h2 id="details-title">Details</h2>
       <span class="dp-icons"><button class="iconbtn" id="details-undo" data-icon="undo" data-tip="Undo last change" aria-label="Undo last change" disabled></button>
       <button class="iconbtn" id="details-redo" data-icon="redo" data-tip="Redo" aria-label="Redo" disabled></button>
