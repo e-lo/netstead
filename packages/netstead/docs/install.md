@@ -238,6 +238,9 @@ Typer's `No such command` means the `netstead` on your `PATH` doesn't have that 
 extra is missing (a missing extra gives the `requires the [...] extra` message above). Usually a different,
 older install is first on the `PATH`: `which netstead` shows which one, and `uv run netstead app` runs the one
 in your project environment. `netstead viz` and `netstead select-serve` are aliases of `netstead app`.
+`netstead app --tour` is the tour-only Workbench that Help → Take the click tour starts when a network is open: it
+binds 127.0.0.1, opens a copy of the Leavenworth sample from a temporary folder, and exits (removing that folder)
+about a minute after its browser tab closes.
 
 ### Workbench: the port is already in use
 

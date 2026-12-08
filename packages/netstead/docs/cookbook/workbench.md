@@ -675,7 +675,9 @@ in milliseconds instead of seconds (`select.grammar_first`, on by default). See
   `netstead llm pull`.
 - The first-run setup wizard uses `/api/setup` (`GET /probe`, `GET`/`PUT /state`, `GET /notes/it`,
   `GET /notes/budget`). It returns no key; `PUT /state` is loopback-only, and elsewhere you run
-  `netstead setup` in a terminal.
+  `netstead setup` in a terminal. The click tour's `POST /tour/start` and `POST /tour/end` are loopback-only too:
+  the tour runs on a copy of the Leavenworth sample in a temporary folder, in the same tab when nothing is open, else
+  in a tour-only Workbench (`netstead app --tour`) on a free port that stops about a minute after its tab closes.
 - **Known limitation:** a key written by the CLI (or another process) while the Workbench is
   already running may take up to about 5 seconds to be seen by that running Workbench.
 

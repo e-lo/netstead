@@ -21,7 +21,13 @@ This file is for the **netstead** package only. The underlying generic engine `c
   Documentation, Run setup again, Take the click tour.
 - **Workbench spotlight tour engine and the click tour's steps.** A dimmed overlay with a cut-out around each step's
   `data-tour` target and a one-line bubble (Next, Show me, Skip; Escape skips). Doing steps finish on the real event
-  (a color-by change, Details opening, a staged edit, validation, a card or an undo). Starting it comes next.
+  (a color-by change, Details opening, a staged edit, validation, a card or an undo). Start it from Help → Take the
+  click tour, or from the setup wizard's Tour step.
+- **The click tour runs on a copy of Leavenworth, never your data.** With nothing open it opens a copy of the sample
+  network from a temporary folder in the same tab, and closes it when the tour ends. With a network open it starts a
+  tour-only Workbench (`netstead app --tour`: 127.0.0.1, a free port, its own copy) in a new tab; your tab is
+  untouched, and that Workbench stops about a minute after its tab closes. Progress is saved, so the tour resumes
+  where you left it. New routes `POST /api/setup/tour/start` and `/api/setup/tour/end` (loopback-only).
 - **`llm.allow_remote` turns cloud providers off, enforced.** When false, the registry refuses to build any provider
   whose endpoint is not on this machine (`RemoteNotAllowed`), makes no request to one, and marks it unusable in the
   status rows. New spending settings `assistant.cost_guard_usd` (default 1.0) and `assistant.monthly_cap_usd`.

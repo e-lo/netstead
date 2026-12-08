@@ -85,9 +85,34 @@ def build_app(session: Session) -> FastAPI:
     return _build_app(session)
 
 
-def serve(session: Session) -> None:
-    """Serve ``session`` with uvicorn at ``settings.app.host:port`` (blocks)."""
+def serve(session: Session, *, idle_s: float | None = None) -> None:
+    """Serve ``session`` with uvicorn at ``settings.app.host:port`` (blocks).
+
+    With ``idle_s`` (a tour-only Workbench) the server stops once no browser tab has held its event stream for
+    that long, and ending the tour (``session.tour``) stops it at once.
+    """
     import uvicorn
 
+    from .server import IdleWatch
+
     app_settings = session.settings.app
-    uvicorn.run(build_app(session), host=app_settings.host, port=app_settings.port)
+    app = build_app(session)
+    if idle_s is None:
+        uvicorn.run(app, host=app_settings.host, port=app_settings.port)
+        return
+    # An open event stream never ends by itself: cap the wait for connections when stopping.
+    server = uvicorn.Server(
+        uvicorn.Config(app, host=app_settings.host, port=app_settings.port, timeout_graceful_shutdown=2)
+    )
+
+    def stop() -> None:
+        server.should_exit = True
+
+    if session.tour is not None:
+        session.tour.stop_process = stop
+    watch = IdleWatch(session.events, idle_s=idle_s, on_idle=stop)
+    watch.start()
+    try:
+        server.run()
+    finally:
+        watch.stop()

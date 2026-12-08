@@ -55,7 +55,9 @@ async function loadState() {
 // session counts as skipped instead.
 async function saveState(setup) {
   if (!saved.writable) { storage("session")?.setItem(SKIPPED_KEY, "1"); return; }
-  const tours = (saved.state && saved.state.tours) || { click: null, chat: null };
+  // Tours as saved now, not as loaded: a tour may have saved its progress since.
+  const fresh = await getJSON("/api/setup/state");
+  const tours = (fresh.state && fresh.state.tours) || { click: null, chat: null };
   const reply = await sendJSON("PUT", "/api/setup/state", { version: 1, setup, waiting_on: waitingOn, tours });
   saved = { ...saved, state: reply.state };
   syncWaiting();

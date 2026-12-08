@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import logging
+import threading
+import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, FastAPI, Request
@@ -26,7 +29,7 @@ from .routes.select import select_router
 from .routes.setup import setup_router
 from .session import Session
 
-__all__ = ["STATIC_DIR", "build_app", "is_loopback_host"]
+__all__ = ["STATIC_DIR", "IdleWatch", "build_app", "is_loopback_host"]
 
 logger = logging.getLogger(__name__)
 
@@ -195,3 +198,42 @@ def _mount_plugins(app: FastAPI, session: Session) -> None:
             build_id = plugin_build_id(static_dir, plugin_id, session.plugins[plugin_id].version)
             app.mount(f"/plugins/{plugin_id}/b/{build_id}", versioned, name=f"plugin-{plugin_id}-versioned")
             app.mount(f"/plugins/{plugin_id}", static, name=f"plugin-{plugin_id}")
+
+
+class _Subscribers(Protocol):
+    @property
+    def subscriber_count(self) -> int: ...
+
+
+class IdleWatch:
+    """Call ``on_idle`` once when ``bus`` has had no subscriber (event-stream client) for ``idle_s`` seconds.
+
+    The clock starts when the watch does, so a server no browser ever connects to stops too, ``idle_s`` after it
+    started. A tour-only Workbench (``netstead app --tour``) uses it to exit once its tab is closed.
+    """
+
+    def __init__(self, bus: _Subscribers, *, idle_s: float, on_idle: Callable[[], None], poll_s: float = 1.0) -> None:
+        """Watch ``bus``, checking every ``poll_s`` seconds; :meth:`start` begins."""
+        self._bus, self._idle_s, self._on_idle, self._poll_s = bus, idle_s, on_idle, poll_s
+        self._stopped = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="workbench-idle-watch", daemon=True)
+
+    def start(self) -> None:
+        """Start watching on a daemon thread."""
+        self._thread.start()
+
+    def stop(self) -> None:
+        """Stop watching (``on_idle`` is not called after this returns)."""
+        self._stopped.set()
+        if self._thread.is_alive() and self._thread is not threading.current_thread():
+            self._thread.join()
+
+    def _run(self) -> None:
+        last_seen = time.monotonic()
+        while not self._stopped.wait(self._poll_s):
+            now = time.monotonic()
+            if self._bus.subscriber_count > 0:
+                last_seen = now
+            elif now - last_seen >= self._idle_s:
+                self._on_idle()
+                return
