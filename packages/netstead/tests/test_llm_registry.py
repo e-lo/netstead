@@ -375,3 +375,22 @@ def test_spending_defaults():
     for bad in ({"cost_guard_usd": -1}, {"monthly_cap_usd": -0.5}):
         with pytest.raises(ValidationError):
             AssistantSettings(**bad)
+
+
+_OFF_REMOTE_OLLAMA = {**_OFF, "llm.ollama.base_url": "http://example.com:11434"}
+
+
+def test_non_local_ollama_is_blocked_when_remote_off(make, fake_api):
+    reg = make(_OFF_REMOTE_OLLAMA)
+    with pytest.raises(RemoteNotAllowed):
+        reg.provider("ollama")
+    row = next(r for r in reg.status() if r["provider"] == "ollama")
+    assert row["usable"] is False and row["error"] == _REMOTE_OFF_MESSAGE
+    assert not fake_api.requests
+
+
+def test_pull_is_refused_for_a_non_local_ollama_when_remote_off(make, fake_api):
+    reg = make(_OFF_REMOTE_OLLAMA)
+    with pytest.raises(RemoteNotAllowed):
+        list(reg.pull("qwen3:4b"))
+    assert not fake_api.requests

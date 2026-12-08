@@ -179,11 +179,15 @@ class ProviderRegistry:
             return info.default_model
         return _local_default(info, installed)
 
+    def _require_remote_allowed(self, name: str) -> None:
+        """Raise :class:`RemoteNotAllowed` when ``llm.allow_remote`` is off and ``name``'s endpoint is off this machine."""
+        if not self.settings.allow_remote and not is_local_url(self.base_url(name)):
+            raise RemoteNotAllowed(name)
+
     def provider(self, name: str, *, timeout_s: float | None = None) -> LLMProvider:
         """An adapter for ``name`` holding its key; raises :class:`~netstead.llm.errors.MissingKey` if there is none."""
         info = self.catalog[name]
-        if not self.settings.allow_remote and not is_local_url(self.base_url(name)):
-            raise RemoteNotAllowed(name)
+        self._require_remote_allowed(name)
         key = "" if info.kind == "local" else self.secrets.get(self.slot(name), info.label)
         kwargs: dict[str, Any] = dict(
             api_key=key,
@@ -228,6 +232,7 @@ class ProviderRegistry:
             "models": None,
         }
         if not self.settings.allow_remote and not row["local"]:
+            # A blocked provider never reaches the key/probe branches below (a local-kind one has no key to report).
             if info.kind == "remote":  # the key is still there; only the policy blocks it
                 row.update(self.secrets.status(self.slot(name)))
             row["error"] = str(RemoteNotAllowed(name))
@@ -320,6 +325,7 @@ class ProviderRegistry:
         However it ends (success, error, or the caller closing the generator to cancel), the
         Ollama probe cache is dropped, so the next :meth:`status`/:meth:`models` sees the new model.
         """
+        self._require_remote_allowed("ollama")
         provider = OllamaProvider(base_url=self.base_url("ollama"), transport=self._transport)
         try:
             yield from provider.pull(model, chunk_timeout_s=chunk_timeout_s)
