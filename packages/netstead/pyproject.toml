@@ -160,6 +160,8 @@ include = [
     "netstead/llm/*.toml",
     # Shipped assistant context sent with NL prompts (netstead.llm.context).
     "netstead/llm/context/*.md",
+    # First-run setup note templates (netstead.setup.notes).
+    "netstead/setup/templates/*.txt",
     # Maintained build-cost coefficients for the Open / Import wizard's estimate.
     "netstead/workbench/data/*.toml",
     # Maintained OSM->GMNS tag-mapping + network-filter data (netstead.osm).

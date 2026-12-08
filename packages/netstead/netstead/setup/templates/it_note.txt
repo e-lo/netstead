@@ -1,0 +1,28 @@
+Subject: Request to install Ollama (local AI model runner)
+
+Hello,
+
+I would like to use netstead, a transportation network tool, with an AI model that
+runs on my own computer. That needs Ollama installed on this machine.
+
+What Ollama is
+  Ollama runs AI models locally. It is open source under the MIT license.
+
+Download for this computer ($os_label)
+  $download_url
+
+Disk space needed
+$disk_line
+
+Network and privacy
+  It listens on localhost:11434 only, so other computers cannot reach it.
+  No data leaves this computer: the model runs here and nothing is sent out.
+  (Downloading a model the first time needs internet access to ollama.com.)
+
+To uninstall
+$uninstall_line
+
+This computer
+  $machine_line
+
+Thank you.
