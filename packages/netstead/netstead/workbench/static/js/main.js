@@ -28,6 +28,7 @@ import { clearDetails, markStagedDetails, renderHighlights, showDetails, syncDet
 import { cancelRelated, renderRelatedBadges, scheduleRelated } from "./related.js";
 import { wireSaveDialog } from "./savedialog.js";
 import { onSettingsHistory, registerSection, wireSettings } from "./settings.js";
+import { initSetup, wireSetup } from "./setup.js";
 import { activeSelection, store } from "./store.js";
 import { onFocusChanged, onNetworkChanged, onNetworkEdited, refreshRows, restoreViewMode, syncScopeControls, tableVisible, wireTable } from "./table.js";
 import { wireDetailsPanel } from "./detailspanel.js";
@@ -282,7 +283,7 @@ async function boot() {
   registerEditCommands();
   wirePalette({ onError: whenError, onRunError: runError });
   wireActionForm();
-  wireStore(); wirePanels(); wireFilter(); wireSide(); wireTable(); wireHandles(); wireTooltip(); wireDetailsPanel(); wireHeader(); wireHistory(); wireMapButtons(); wireJobs(); wireWizard(); wireLLM(); wireSettings(); wireIssues(); wireEdits(); wireSaveDialog(); wireSelectionPanel(); wireAssistant();
+  wireStore(); wirePanels(); wireFilter(); wireSide(); wireTable(); wireHandles(); wireTooltip(); wireDetailsPanel(); wireHeader(); wireHistory(); wireMapButtons(); wireJobs(); wireWizard(); wireLLM(); wireSettings(); wireIssues(); wireEdits(); wireSaveDialog(); wireSelectionPanel(); wireAssistant(); wireSetup();
   registerIssueLayer(); // after wireStore: the layerSeq subscription that renders Overlays is in place
   registerSection("llm", "Language models", "llm-panel", () => renderLLMPanel());
   registerAssistantSettings();
@@ -295,6 +296,7 @@ async function boot() {
   loadPlugins().catch(e => toast(`Plugins: ${e.message}`)); // not awaited: a slow plugin never delays the map
   onLLMSelected(() => loadAssistant()); // the Assistant's note and usage name the chosen model: re-read them now
   refreshLLM().catch(e => toast(e.message));
+  initSetup().catch(e => toast(`Setup: ${e.message}`)); // first launch: the setup wizard opens over the start screen
   loadAssistant();
   if (history.entries.length) showEntry(history.entries[history.entries.length - 1]);
   // Subscribe now, not on map load, so job/history events are never missed. Until the map is ready a

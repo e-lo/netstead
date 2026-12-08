@@ -1,10 +1,13 @@
-// Header: network switcher, the Open menu (recents, then Browse / import…), and the validity light. All via
-// actions. (The utterance box is the Find panel's: selection.js.)
+// Header: network switcher, the Open menu (recents, then Browse / import…), the validity light, and the Help menu
+// (Documentation, Run setup again, Take the click tour). All via actions. (The utterance box is the Find panel's:
+// selection.js.)
 import { dispatch } from "./api.js";
 import { $, esc, toast } from "./dom.js";
 import { dirtyBadge, editSummary, saveIconState } from "./editmodel.js";
+import { hub } from "./hub.js";
 import { icon } from "./icons.js";
 import { recentEntries } from "./recents.js";
+import { openSetup } from "./setup.js";
 import { derivedTitle, networkBadge } from "./tabs.js";
 import { validityState } from "./validity.js";
 import { showPanel } from "./workspaces.js";
@@ -59,25 +62,28 @@ export function rememberRecent(entry) {
   saveRecent([{ source, label }, ...loadRecent().filter(r => r.source !== source)].slice(0, RECENT_MAX));
 }
 
-function openMenuIsOpen() { return !$("open-menu").hidden; }
-
-function setOpenMenu(open) {
-  $("open-menu").hidden = !open;
-  $("open-wizard").setAttribute("aria-expanded", String(open));
-  if (open) {
-    renderRecents();
-    const first = $("open-menu").querySelector('[role="menuitem"]');
+// A header menu: `button` toggles `menu` (role="menu"); opening focuses the first item (after onOpen redraws it).
+// Arrow keys move between the items; Escape closes and returns focus to the button; a press outside closes it.
+function headerMenu(button, menu, onOpen = () => {}) {
+  const isOpen = () => !$(menu).hidden;
+  const set = open => {
+    $(menu).hidden = !open;
+    $(button).setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    onOpen();
+    const first = $(menu).querySelector('[role="menuitem"]');
     if (first) first.focus();
-  }
-}
-
-// Arrow keys move between the items; Escape closes and returns focus to the Open button.
-function onOpenMenuKey(e) {
-  const items = [...$("open-menu").querySelectorAll('[role="menuitem"]')];
-  const i = items.indexOf(document.activeElement);
-  if (e.key === "Escape") { e.preventDefault(); setOpenMenu(false); $("open-wizard").focus(); }
-  else if (e.key === "ArrowDown") { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
-  else if (e.key === "ArrowUp") { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+  };
+  $(button).onclick = () => set(!isOpen());
+  $(menu).onkeydown = e => {
+    const items = [...$(menu).querySelectorAll('[role="menuitem"]')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); set(false); $(button).focus(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+  };
+  document.addEventListener("pointerdown", e => { if (isOpen() && !$(menu).parentElement.contains(e.target)) set(false); });
+  return set;
 }
 
 // The validity light: the level's icon and color class, the tooltip and the accessible name, from the server state.
@@ -117,7 +123,7 @@ export function renderHeader(server) {
 
 export function wireHeader() {
   $("net-select").onchange = e => run({ type: "set_active_network", net_id: e.target.value });
-  $("open-wizard").onclick = () => setOpenMenu(!openMenuIsOpen());
+  const setOpenMenu = headerMenu("open-wizard", "open-menu", renderRecents);
   $("open-menu").onclick = e => {
     const item = e.target.closest('[role="menuitem"]');
     if (!item) return;
@@ -126,7 +132,13 @@ export function wireHeader() {
     const r = recentEntries(loadRecent(), RECENT_MAX).find(x => x.path === item.dataset.path);
     if (r) run({ type: "open_network", source: r.path, label: r.label });
   };
-  $("open-menu").onkeydown = onOpenMenuKey;
-  document.addEventListener("pointerdown", e => { if (openMenuIsOpen() && !e.target.closest("#open-wrap")) setOpenMenu(false); });
+  const setHelpMenu = headerMenu("help-link", "help-menu");
+  $("help-menu").onclick = e => {
+    const item = e.target.closest('[role="menuitem"]');
+    if (!item) return;
+    setHelpMenu(false); // Documentation is a link: it opens the docs in a new tab
+    if (item.id === "help-setup") openSetup().catch(err => toast(err.message));
+    if (item.id === "help-tour") hub.emit("core.tour_requested", { tour: "click" });
+  };
   $("valid-light").onclick = () => showPanel("validate");
 }

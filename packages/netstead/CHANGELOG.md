@@ -13,6 +13,12 @@ This file is for the **netstead** package only. The underlying generic engine `c
   `netstead doctor` gains five `ai_*` rows that report Ollama, model, key and keyring status and never fail.
 - **`/api/setup` Workbench routes.** Machine probe with model recommendation, onboarding state (saved only on a
   loopback bind), and the IT and budget notes the setup wizard shows.
+- **Workbench first-run setup wizard and Help menu.** On first launch a setup dialog (Welcome · AI · Settings · Tour)
+  opens over the start screen: it checks this computer, recommends a local model or helps set up a cloud key or an
+  agency gateway (reusing the Language models panel's key entry, pull and test), shows the IT or budget note with
+  Copy and Save, and saves only the settings that changed. Close keeps your place; Skip doesn't ask again. While setup
+  waits on IT or a key, the robot's tooltip says so and a click resumes it. The life-buoy is now a Help menu:
+  Documentation, Run setup again, Take the click tour.
 - **`llm.allow_remote` turns cloud providers off, enforced.** When false, the registry refuses to build any provider
   whose endpoint is not on this machine (`RemoteNotAllowed`), makes no request to one, and marks it unusable in the
   status rows. New spending settings `assistant.cost_guard_usd` (default 1.0) and `assistant.monthly_cap_usd`.

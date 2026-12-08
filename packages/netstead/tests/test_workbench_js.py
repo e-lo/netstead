@@ -1890,3 +1890,143 @@ def test_the_assistant_privacy_summary_is_one_line_with_the_detail_apart(node_mo
     assert local["line"].startswith("Runs on ollama · qwen2.5:7b;") and "on this machine" in local["detail"]
     assert "nothing beyond your question" in local["detail"] and "compact tool set (2 tools" in local["detail"]
     assert error == {"line": "no provider", "detail": ""}
+
+
+# ---- setupmodel.js: the first-run setup wizard's pure decisions
+
+_SETUP_VALUES = (
+    "{llm: {allow_remote: true, quality: {project_context: 'auto'}},"
+    " assistant: {cost_guard_usd: 1.0, monthly_cap_usd: null},"
+    " io: {allowed_roots: [], default_format: 'parquet', spec_version: '0.95'}}"
+)
+
+
+def test_setup_steps_are_welcome_ai_settings_tour(node_module):
+    assert node_module("setupmodel.js", ["STEPS"], "STEPS") == ["welcome", "ai", "settings", "tour"]
+
+
+def test_setup_ai_path_follows_the_probe(node_module):
+    probes = [
+        "{container: 'podman', ollama: {installed: false, running: false}}",
+        "{container: null, ollama: {installed: true, running: true}}",
+        "{container: null, ollama: {installed: true, running: false}}",
+        "{container: null, ollama: {installed: false, running: false}}",
+        "{container: 'docker', ollama: {installed: false, running: true}}",
+    ]
+    expr = "[" + ", ".join(f"aiPath({p})" for p in probes) + "]"
+    assert node_module("setupmodel.js", ["aiPath"], expr) == [
+        "container",
+        "ollama-running",
+        "ollama-stopped",
+        "ollama-missing",
+        "ollama-running",  # a container that already reaches Ollama on the host
+    ]
+
+
+def test_setup_initial_answers_read_the_settings(node_module):
+    got = node_module("setupmodel.js", ["initialAnswers"], f"initialAnswers({_SETUP_VALUES})")
+    assert got == {
+        "allowRemote": True,
+        "projectContext": "auto",
+        "costGuardUsd": 1.0,
+        "monthlyCapUsd": None,
+        "roots": [],
+        "format": "parquet",
+        "spec": "0.95",
+    }
+
+
+def test_setup_writes_only_the_changed_settings(node_module):
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        " return [settingWrites(a, {...a}), settingWrites(a, {...a, allowRemote: false}),"
+        " settingWrites(a, {...a, roots: ['/data'], monthlyCapUsd: 20})]; })()"
+    )
+    none, one, two = node_module("setupmodel.js", ["initialAnswers", "settingWrites"], expr)
+    assert none == []
+    assert one == [{"key": "llm.allow_remote", "value": False}]
+    assert two == [
+        {"key": "assistant.monthly_cap_usd", "value": 20},
+        {"key": "io.allowed_roots", "value": ["/data"]},
+    ]
+
+
+def test_setup_asks_about_spending_only_after_a_cloud_provider(node_module):
+    expr = (
+        "[showSpending({allowRemote: true}, 'remote'), showSpending({allowRemote: true}, 'local'),"
+        " showSpending({allowRemote: true}, null), showSpending({allowRemote: false}, 'remote')]"
+    )
+    assert node_module("setupmodel.js", ["showSpending"], expr) == [True, False, False, False]
+
+
+def test_setup_allow_remote_default_follows_the_ai_choice(node_module):
+    expr = (
+        "[allowRemoteFor('none'), allowRemoteFor('local'), allowRemoteFor('cloud'),"
+        " allowRemoteFor('gateway', 'http://127.0.0.1:4000/v1'), allowRemoteFor('gateway', 'https://llm.agency.gov/v1'),"
+        " allowRemoteFor(null)]"
+    )
+    assert node_module("setupmodel.js", ["allowRemoteFor"], expr) == [False, False, True, None, True, None]
+
+
+def test_setup_what_may_leave_maps_to_two_settings(node_module):
+    expr = (
+        "[leaveChoice({allowRemote: false, projectContext: 'on'}), leaveChoice({allowRemote: true, projectContext: 'on'}),"
+        " leaveChoice({allowRemote: true, projectContext: 'auto'}),"
+        " withLeaveChoice({allowRemote: true, projectContext: 'on'}, 'requests'),"
+        " withLeaveChoice({allowRemote: true, projectContext: 'off'}, 'notes'),"
+        " withLeaveChoice({allowRemote: true, projectContext: 'off'}, 'nothing')]"
+    )
+    got = node_module("setupmodel.js", ["leaveChoice", "withLeaveChoice"], expr)
+    assert got[:3] == ["nothing", "notes", "requests"]
+    assert got[3] == {"allowRemote": True, "projectContext": "auto"}
+    assert got[4] == {"allowRemote": True, "projectContext": "on"}
+    assert got[5] == {"allowRemote": False, "projectContext": "off"}
+
+
+def test_setup_opens_on_first_launch_only(node_module):
+    cases = [
+        "{state: {setup: 'done'}, writable: true, exposed: false}",
+        "{state: {setup: 'skipped'}, writable: true, exposed: false}",
+        "{state: {setup: 'waiting', waiting_on: 'ollama'}, writable: true, exposed: false}",
+        "{state: null, writable: true, exposed: false}",
+        "{state: {setup: null}, writable: true, exposed: false}",
+        "{state: null, writable: false, exposed: true}",
+        "{state: null, writable: false, exposed: false}",
+    ]
+    expr = "[" + ", ".join(f"shouldOpen({c})" for c in cases) + "]"
+    assert node_module("setupmodel.js", ["shouldOpen"], expr) == [
+        None,
+        None,
+        None,
+        "wizard",
+        "wizard",  # closed part way: reopen where they were
+        "notice",
+        "wizard",
+    ]
+
+
+def test_setup_waiting_text_for_the_robot(node_module):
+    expr = (
+        "[waitingText({setup: 'waiting', waiting_on: 'ollama'}), waitingText({setup: 'waiting', waiting_on: 'key'}),"
+        " waitingText({setup: 'done', waiting_on: null}), waitingText(null)]"
+    )
+    assert node_module("setupmodel.js", ["waitingText"], expr) == [
+        "Waiting on IT to install Ollama",
+        "Waiting on an API key",
+        None,
+        None,
+    ]
+
+
+def test_setup_container_base_url(node_module):
+    expr = "[containerBaseUrl('podman'), containerBaseUrl('docker')]"
+    assert node_module("setupmodel.js", ["containerBaseUrl"], expr) == [
+        "http://host.containers.internal:11434",
+        "http://host.docker.internal:11434",
+    ]
+
+
+def test_setup_robot_tooltip_appends_the_waiting_text(node_module):
+    expr = "llmStatus({provider: 'stub', waiting: 'Waiting on an API key'}).text"
+    got = node_module("llmstatus.js", ["llmStatus"], expr)
+    assert got == "Language model: Offline (pattern) — offline pattern parser only. Waiting on an API key."

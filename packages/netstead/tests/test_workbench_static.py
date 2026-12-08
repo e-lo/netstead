@@ -1062,13 +1062,20 @@ def test_a_finding_group_can_show_all_its_links_on_the_map():
     assert "g.located > 0" in issues  # no button for a type that has nothing on the map
 
 
-def test_the_header_has_a_help_link_before_settings_and_a_palette_command():
+def test_the_header_has_a_help_menu_before_settings_and_a_palette_command():
     html = (STATIC_DIR / "index.html").read_text()
-    link = html[html.index('<a id="help-link"') :].split(">", 1)[0]
-    assert 'href="https://e-lo.github.io/netstead/netstead/cookbook/workbench/"' in link
-    assert 'target="_blank"' in link and 'rel="noopener"' in link and 'data-icon="life-buoy"' in link
-    assert 'data-tip="Help: Netstead documentation"' in link and 'aria-label="Help: Netstead documentation"' in link
+    button = html[html.index('<button id="help-link"') :].split(">", 1)[0]
+    assert 'class="iconbtn"' in button and 'data-icon="life-buoy"' in button
+    assert 'data-tip="Help"' in button and 'aria-label="Help"' in button and 'aria-haspopup="menu"' in button
+    menu = html[html.index('<div id="help-menu" role="menu"') : html.index("</div>", html.index('id="help-menu"'))]
+    docs = menu[menu.index('id="help-docs"') :].split(">", 1)[0]
+    assert 'href="https://e-lo.github.io/netstead/netstead/cookbook/workbench/"' in docs
+    assert 'target="_blank"' in docs and 'rel="noopener"' in docs
+    for item in (">Documentation</a>", ">Run setup again</button>", ">Take the click tour</button>"):
+        assert item in menu
     assert html.index('id="help-link"') < html.index('id="settings-btn"')
+    header = (JS_DIR / "header.js").read_text()
+    assert "openSetup()" in header and 'hub.emit("core.tour_requested", { tour: "click" })' in header
     core = (JS_DIR / "corecmds.js").read_text()
     assert 'title: "Open the documentation"' in core and "cookbook/workbench/" in core
 
@@ -1127,3 +1134,34 @@ def test_select_and_ask_are_icon_and_label_buttons_with_tooltips():
     form = (JS_DIR / "findform.js").read_text()
     assert "findButtonTips(provider)" in form and '$("ask").title' not in form
     assert 'title="Ask' not in html  # the tooltip layer's data-tip, not a native title
+
+
+def test_setup_wizard_is_a_dialog_with_the_four_steps():
+    html = (STATIC_DIR / "index.html").read_text()
+    assert '<dialog id="setup"' in html
+    wizard = html[html.index('<dialog id="setup"') : html.index("</dialog>", html.index('<dialog id="setup"'))]
+    for step in ("welcome", "ai", "settings", "tour"):
+        assert f'<section class="setup-step" data-step="{step}"' in wizard and f'<li data-step="{step}">' in wizard
+    assert "Setup can't be saved on this computer." in wizard
+    main = (JS_DIR / "main.js").read_text()
+    assert 'from "./setup.js"' in main and "initSetup()" in main and "wireSetup()" in main
+
+
+def test_setup_wizard_footer_has_only_icon_buttons():
+    html = (STATIC_DIR / "index.html").read_text()
+    wizard = html[html.index('<dialog id="setup"') : html.index("</dialog>", html.index('<dialog id="setup"'))]
+    foot = wizard[wizard.index('id="setup-foot"') :]
+    buttons = re.findall(r"<button([^>]*)>([^<]*)</button>", foot)
+    assert len(buttons) == 3  # Back, Skip setup, Next / Finish
+    for attrs, text in buttons:
+        assert text.strip() == "", f"text button in the setup footer: {text!r}"
+        assert 'class="iconbtn"' in attrs and "data-icon=" in attrs and "data-tip=" in attrs and "aria-label=" in attrs
+
+
+def test_setup_wizard_reuses_the_language_models_panel():
+    setup = (JS_DIR / "setup.js").read_text()
+    for name in ("renderKeyForm", "startPull", "testConnection", "setLLMWaiting", "trapTab"):
+        assert name in setup
+    assert 'type="password"' not in setup  # the key field is llm.js's, imported, not copied
+    assert '"netstead-it-note.txt"' in setup and '"netstead-budget-note.txt"' in setup
+    assert 'scope: "user"' in setup and '"/api/setup/state"' in setup

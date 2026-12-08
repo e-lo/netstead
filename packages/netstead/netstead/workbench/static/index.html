@@ -44,7 +44,14 @@
         </div>
       </span>
       <button id="jobs-btn" class="mini ghost" data-tip="Background jobs" aria-label="Background jobs"><span data-icon="play"></span><span id="jobs-count" class="pcount">0</span></button>
-      <a id="help-link" class="iconbtn" href="https://e-lo.github.io/netstead/netstead/cookbook/workbench/" target="_blank" rel="noopener" data-icon="life-buoy" data-tip="Help: Netstead documentation" aria-label="Help: Netstead documentation"></a>
+      <span id="help-wrap">
+        <button id="help-link" class="iconbtn" data-icon="life-buoy" data-tip="Help" aria-label="Help" aria-haspopup="menu" aria-controls="help-menu" aria-expanded="false"></button>
+        <div id="help-menu" role="menu" aria-label="Help" hidden>
+          <a role="menuitem" id="help-docs" href="https://e-lo.github.io/netstead/netstead/cookbook/workbench/" target="_blank" rel="noopener">Documentation</a>
+          <button role="menuitem" id="help-setup">Run setup again</button>
+          <button role="menuitem" id="help-tour">Take the click tour</button>
+        </div>
+      </span>
       <button id="settings-btn" class="iconbtn" data-icon="gear" data-tip="Settings" aria-label="Settings"></button>
     </div>
   </header>
@@ -310,6 +317,115 @@
     </div>
   </form>
 </dialog>
+<dialog id="setup" aria-labelledby="setup-title">
+  <div class="modal-card setup-card">
+    <div class="modal-head">
+      <h3 id="setup-title">Set up netstead</h3>
+      <button class="iconbtn" id="setup-close" data-icon="x" data-tip="Close: keeps your place" aria-label="Close: keeps your place"></button>
+    </div>
+    <div class="setup-layout">
+      <ol id="setup-rail" aria-label="Setup steps">
+        <li data-step="welcome">Welcome</li><li data-step="ai">AI</li><li data-step="settings">Settings</li><li data-step="tour">Tour</li>
+      </ol>
+      <div class="modal-body">
+        <p class="wz-note" id="setup-unsaved" role="status" hidden>Setup can't be saved on this computer.</p>
+        <section class="setup-step" data-step="welcome">
+          <p class="setup-line">netstead works now. Adding a model lets it understand looser requests. <button class="iconbtn info" id="setup-welcome-info" data-icon="info" data-tip="Change any of this later with the robot icon or in Settings." aria-label="Change any of this later with the robot icon or in Settings."></button></p>
+          <table class="setup-unlocks">
+            <tr><th>No model</th><td>Typed selections (&ldquo;Pine Street from Orchard Street to Central Avenue&rdquo;), clicking, validation and cards</td></tr>
+            <tr><th>Local model (Ollama)</th><td>Looser requests in Find and Ask AI; nothing leaves this computer</td></tr>
+            <tr><th>Cloud model (API key)</th><td>Multi-step requests in Ask AI; requests go to the provider and cost money</td></tr>
+          </table>
+        </section>
+        <section class="setup-step" data-step="ai" hidden>
+          <p class="setup-line">Pick the model that reads your requests. <button class="iconbtn info" id="setup-ai-info" data-icon="info" data-tip="Nothing is installed for you. Change the model later with the robot icon." aria-label="Nothing is installed for you. Change the model later with the robot icon."></button></p>
+          <p class="wz-note" id="setup-machine">Checking this computer…</p>
+          <fieldset class="setup-choices" id="setup-ai-choice">
+            <legend class="sr-only">Language model</legend>
+            <label><input type="radio" name="setup-ai" value="local"> <span id="setup-local-label">Local model (Ollama)</span></label>
+            <label><input type="radio" name="setup-ai" value="cloud"> Cloud model (API key)</label>
+            <label><input type="radio" name="setup-ai" value="gateway"> My agency provides one</label>
+            <label><input type="radio" name="setup-ai" value="none"> Not now</label>
+          </fieldset>
+          <div class="setup-pane" id="setup-local" hidden>
+            <p class="setup-line"><span id="setup-local-line"></span>
+              <a id="setup-ollama-dl" href="https://ollama.com/download" target="_blank" rel="noopener" hidden>Download Ollama</a>
+              <button class="iconbtn" id="setup-pull" data-icon="download" data-tip="Download the model" aria-label="Download the model" hidden></button>
+              <button class="iconbtn" id="setup-recheck" data-icon="refresh" data-tip="Check again" aria-label="Check again"></button></p>
+            <fieldset class="setup-choices" id="setup-install" hidden>
+              <legend class="sr-only">Who installs Ollama</legend>
+              <label><input type="radio" name="setup-install" value="me"> I can install it</label>
+              <label><input type="radio" name="setup-install" value="it"> IT installs software here</label>
+            </fieldset>
+            <div id="setup-container" hidden>
+              <div class="row"><input id="setup-ollama-url" class="grow" spellcheck="false" aria-label="Ollama address on the host" />
+                <button class="iconbtn" id="setup-ollama-save" data-icon="save" data-tip="Save the Ollama address" aria-label="Save the Ollama address"></button></div>
+              <p class="wz-note" id="setup-container-hint"></p>
+            </div>
+          </div>
+          <div class="setup-pane" id="setup-cloud" hidden>
+            <div class="row"><label for="setup-provider" class="form-lbl">Provider</label><select id="setup-provider"></select></div>
+            <fieldset class="setup-choices" id="setup-keyhow">
+              <legend class="sr-only">Your API key</legend>
+              <label><input type="radio" name="setup-keyhow" value="have"> I have a key</label>
+              <label><input type="radio" name="setup-keyhow" value="ask"> I need to ask for one</label>
+            </fieldset>
+          </div>
+          <div class="setup-pane" id="setup-gateway" hidden>
+            <p class="setup-line">Your agency's OpenAI-compatible address. <button class="iconbtn info" id="setup-gateway-info" data-icon="info" data-tip="Its key is kept for this address only, so it is never sent to api.openai.com." aria-label="Its key is kept for this address only, so it is never sent to api.openai.com."></button></p>
+            <div class="row"><input id="setup-gateway-url" class="grow" spellcheck="false" placeholder="https://llm.example.gov/v1" aria-label="Gateway address" />
+              <button class="iconbtn" id="setup-gateway-save" data-icon="save" data-tip="Save the gateway address" aria-label="Save the gateway address"></button></div>
+          </div>
+          <div class="setup-pane" id="setup-key" hidden>
+            <p class="wz-note" id="setup-key-status"></p>
+            <div id="setup-keyform"></div>
+            <p class="setup-line"><button class="iconbtn" id="setup-test" data-icon="play" data-tip="Test connection" aria-label="Test connection"></button>
+              <span class="wz-note" id="setup-test-result" role="status"></span></p>
+          </div>
+          <div class="setup-pane" id="setup-note" hidden>
+            <textarea id="setup-note-text" readonly rows="10" wrap="off" aria-label="Note to send"></textarea>
+            <div class="row"><button class="iconbtn" id="setup-note-copy" data-icon="copy" data-tip="Copy the note" aria-label="Copy the note"></button>
+              <button class="iconbtn" id="setup-note-save" data-icon="download" data-tip="Save the note as a text file" aria-label="Save the note as a text file"></button></div>
+          </div>
+          <p class="setup-line" id="setup-none" hidden>Fine: typed selections, clicking, validation and cards all work without a model.</p>
+        </section>
+        <section class="setup-step" data-step="settings" hidden>
+          <p class="setup-line">A few choices, saved to your user settings. <button class="iconbtn info" id="setup-settings-info" data-icon="info" data-tip="Change them later in Settings." aria-label="Change them later in Settings."></button></p>
+          <div class="form setup-form">
+            <label for="setup-leave">What may leave this computer</label>
+            <select id="setup-leave"><option value="nothing">Nothing</option><option value="requests">Requests to my chosen cloud provider</option><option value="notes">Requests and project notes</option></select>
+            <label for="setup-guard" class="setup-spend">Spending limit per request ($)</label>
+            <input id="setup-guard" class="setup-spend" type="number" min="0" step="0.1" />
+            <label for="setup-cap" class="setup-spend">Spending limit per month ($)</label>
+            <input id="setup-cap" class="setup-spend" type="number" min="0" step="1" placeholder="no limit" />
+            <span class="form-lbl">Where your networks are</span>
+            <div class="setup-roots"><ul id="setup-roots"></ul>
+              <button class="iconbtn" id="setup-root-add" data-icon="folder-plus" data-tip="Add a folder" aria-label="Add a folder"></button></div>
+            <label for="setup-format">Save networks as</label>
+            <select id="setup-format"><option value="parquet">Parquet (smaller and faster)</option><option value="csv">CSV (opens in other tools)</option></select>
+            <label for="setup-spec">GMNS spec version</label>
+            <input id="setup-spec" spellcheck="false" />
+          </div>
+          <div class="fb" id="setup-roots-fb" hidden></div>
+        </section>
+        <section class="setup-step" data-step="tour" hidden>
+          <p class="setup-line">Take a tour? <button class="iconbtn info" id="setup-tour-info" data-icon="info" data-tip="Start it any time from the Help menu." aria-label="Start it any time from the Help menu."></button></p>
+          <fieldset class="setup-choices" id="setup-tour">
+            <legend class="sr-only">Tour</legend>
+            <label><input type="radio" name="setup-tour" value="click"> Explore by clicking (about 3 min)</label>
+            <label><input type="radio" name="setup-tour" value="later" checked> Later</label>
+          </fieldset>
+        </section>
+      </div>
+    </div>
+    <div class="modal-foot" id="setup-foot">
+      <button class="iconbtn" id="setup-back" data-icon="chevron-left" data-tip="Back" aria-label="Back"></button>
+      <button class="iconbtn" id="setup-skip" data-icon="skip-forward" data-tip="Skip setup: keep working without it" aria-label="Skip setup: keep working without it"></button>
+      <button class="iconbtn" id="setup-next" data-icon="chevron-right" data-tip="Next" aria-label="Next"></button>
+    </div>
+  </div>
+</dialog>
+<!-- /setup -->
 <div id="wizard" class="modal" role="dialog" aria-modal="true" aria-labelledby="wz-title" hidden>
   <div class="modal-card">
     <div class="modal-head">
