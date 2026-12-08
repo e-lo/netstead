@@ -23,6 +23,7 @@ from .routes.io import io_router
 from .routes.llm import llm_router
 from .routes.network import network_router
 from .routes.select import select_router
+from .routes.setup import setup_router
 from .session import Session
 
 __all__ = ["STATIC_DIR", "build_app", "is_loopback_host"]
@@ -131,6 +132,7 @@ def build_app(session: Session) -> FastAPI:
     app.include_router(assistant_router(session))
     # Key writes are refused on an exposed bind: there is no auth beyond the loopback guard (design T10).
     app.include_router(llm_router(session, allow_key_writes=is_loopback_host(session.settings.app.host)))
+    app.include_router(setup_router(session, allow_writes=is_loopback_host(session.settings.app.host)))
     _mount_plugins(app, session)
 
     @app.get("/api/plugins")

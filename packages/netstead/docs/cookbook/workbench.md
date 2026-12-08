@@ -673,6 +673,9 @@ in milliseconds instead of seconds (`select.grammar_first`, on by default). See
   without a CORS preflight this server never approves. When the Workbench is bound elsewhere,
   manage keys from a terminal with `netstead llm set-key`/`remove-key` instead, and pull models with
   `netstead llm pull`.
+- The first-run setup wizard uses `/api/setup` (`GET /probe`, `GET`/`PUT /state`, `GET /notes/it`,
+  `GET /notes/budget`). It returns no key; `PUT /state` is loopback-only, and elsewhere you run
+  `netstead setup` in a terminal.
 - **Known limitation:** a key written by the CLI (or another process) while the Workbench is
   already running may take up to about 5 seconds to be seen by that running Workbench.
 
