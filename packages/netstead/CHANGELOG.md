@@ -8,6 +8,9 @@ This file is for the **netstead** package only. The underlying generic engine `c
 
 ### Added
 
+- **LLM catalog carries prices and larger Qwen models.** `models.toml` models may set `price_in_per_mtok` /
+  `price_out_per_mtok` (the three Anthropic models do) and providers `prices_checked`; `qwen3:14b` and `qwen3:32b` join
+  the Ollama list.
 - **A sample ProjectCard catalog for the bundled Leavenworth network.** `netstead/fixtures/leavenworth/cards/` holds
   nine small cards written against the network's real ids: a road diet, a speed reduction, bike lanes, a Segment with
   its `netstead.resolved[i]` provenance note, OpenStreetMap ids (`osm_link_id`, `osm_node_id`), a closure, an added

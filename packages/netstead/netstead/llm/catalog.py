@@ -46,6 +46,9 @@ class ModelInfo:
     forced_tools: bool = True
     #: ``output_config.effort`` to send (Anthropic only); ``None`` leaves the model's default.
     effort: str | None = None
+    #: List price in USD per million input / output tokens (remote models); ``None`` = not documented.
+    price_in_per_mtok: float | None = None
+    price_out_per_mtok: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """JSON-safe copy for the API."""
@@ -63,6 +66,8 @@ class ProviderInfo:
     key_env: tuple[str, ...]
     default_model: str
     models: tuple[ModelInfo, ...]
+    #: ISO date the vendor's price page was last checked (remote providers); ``None`` = never.
+    prices_checked: str | None = None
 
     def model(self, model_id: str) -> ModelInfo | None:
         """The catalog entry for ``model_id``, if there is one."""
@@ -160,9 +165,14 @@ def _provider(name: str, body: dict[str, Any]) -> ProviderInfo:
                     sampling=bool(m.get("sampling", True)),
                     forced_tools=bool(m.get("forced_tools", True)),
                     effort=str(m["effort"]) if m.get("effort") is not None else None,
+                    price_in_per_mtok=float(m["price_in_per_mtok"]) if m.get("price_in_per_mtok") is not None else None,
+                    price_out_per_mtok=(
+                        float(m["price_out_per_mtok"]) if m.get("price_out_per_mtok") is not None else None
+                    ),
                 )
                 for m in body.get("models", [])
             ),
+            prices_checked=str(body["prices_checked"]) if body.get("prices_checked") is not None else None,
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError(f"LLM catalog: provider {name!r} has a missing or bad field: {exc}") from None

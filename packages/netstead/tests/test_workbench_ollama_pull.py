@@ -204,4 +204,10 @@ def test_status_snapshot_offers_the_catalog_pull_choices(client, fake_api):
     pull = client.get("/api/llm/providers").json()["ollama_pull"]
     assert pull["allowed"] is True
     choices = [(c["id"], c["size_gb"]) for c in pull["choices"]]
-    assert choices == [("qwen3:4b", 2.5), ("qwen3:8b", 5.2), ("qwen2.5:7b", 4.7)]
+    assert choices == [
+        ("qwen3:4b", 2.5),
+        ("qwen3:8b", 5.2),
+        ("qwen2.5:7b", 4.7),
+        ("qwen3:14b", 9.3),
+        ("qwen3:32b", 20.0),
+    ]

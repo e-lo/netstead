@@ -95,7 +95,7 @@ def test_ollama_provider_gets_the_catalog_thinking_models(make):
     """The registry resolves the catalog's thinking-capable model ids and threads them into the
     Ollama adapter, so it knows which models to send "think": false for."""
     provider = make().provider("ollama")
-    assert provider._thinking_models == frozenset({"qwen3:4b", "qwen3:8b"})
+    assert provider._thinking_models == frozenset({"qwen3:4b", "qwen3:8b", "qwen3:14b", "qwen3:32b"})
 
 
 def test_ollama_provider_gets_the_context_window_and_keep_alive(make):
