@@ -1167,6 +1167,52 @@ def test_setup_wizard_reuses_the_language_models_panel():
     assert 'scope: "user"' in setup and '"/api/setup/state"' in setup
 
 
+def test_setup_wizard_shows_allowed_folders_read_only():
+    # The action API refuses io.allowed_roots at every scope, so the wizard has no folder picker for it.
+    html = (STATIC_DIR / "index.html").read_text()
+    setup = (JS_DIR / "setup.js").read_text()
+    assert 'id="setup-roots"' in html and 'id="setup-root-add"' not in html and 'id="setup-roots-fb"' not in html
+    assert "netstead setup" in html[html.index("Where your networks are") : html.index('id="setup-roots"')]
+    assert "createFileBrowser" not in setup and "io.allowed_roots" in setup
+
+
+def test_setup_wizard_saves_settings_one_at_a_time_and_keeps_edits_on_back():
+    setup = (JS_DIR / "setup.js").read_text()
+    write = setup[setup.index("async function writeSettings") :]
+    write = write[: write.index("\n}\n")]
+    assert "try { await setUserSetting(key, value); } catch" in write  # a refused write doesn't stop the others
+    assert "toast(" in write
+    back = setup[setup.index('$("setup-back").onclick') :]
+    assert back.index("readSettings()") < back.index("go(")
+
+
+def test_setup_wizard_writes_select_only_through_selection_write():
+    setup = (JS_DIR / "setup.js").read_text()
+    assert "selectionWrite(found.select, chosenPair(), aiChanged())" in setup
+    assert "withAIDefault(answers, { aiChanged: aiChanged()" in setup
+    assert "remoteOffText(initial.allowRemote" in setup
+
+
+@pytest.mark.parametrize(
+    ("module", "handler"),
+    [
+        ("settings.js", 'if (e.key === "Escape" && settingsOpen()) { e.preventDefault();'),
+        ("panels.js", 'if (e.key === "Escape" && rampOpen) { e.preventDefault();'),
+        ("llm.js", 'else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }'),
+    ],
+)
+def test_escape_that_closes_something_is_marked_used(module, handler):
+    # tour.js skips the tour on any Escape not defaultPrevented, and the setup <dialog> closes on its cancel; the key
+    # field (llm.js), the color-ramp popover (panels.js) and Settings use Escape themselves.
+    assert handler in (JS_DIR / module).read_text()
+
+
+def test_recent_networks_skip_the_click_tour_copy():
+    header = (JS_DIR / "header.js").read_text()
+    remember = header[header.index("export function rememberRecent") :]
+    assert "isTourCopy(raw)" in remember[: remember.index("\n}\n")]
+
+
 def test_every_click_tour_target_exists(node_module):
     targets = node_module("tourclick.js", ["CLICK_TOUR"], "CLICK_TOUR.map(s => s.target)")
     sources = [(STATIC_DIR / "index.html").read_text()] + [p.read_text() for p in JS_DIR.glob("*.js")]

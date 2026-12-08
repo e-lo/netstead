@@ -1,18 +1,19 @@
 // The first-run setup wizard (#setup, a native <dialog>): Welcome · AI · Settings · Tour. It opens over the start screen
 // on first launch (no onboarding state yet) and from Help → Run setup again. The AI step reuses the Language models
 // panel's key form, pull and connection test (llm.js); the Settings step writes changed answers with set_setting at
-// user scope. Close saves where the user was (the step stays in this browser's localStorage; the state file has no
-// step); Skip records "skipped". Decisions live in setupmodel.js.
+// user scope. A re-run writes only what the user changes: the AI step's model and its default for what may leave this
+// computer apply only when the AI step changed in this run (or on the first run). Close saves where the user was (the
+// step stays in this browser's localStorage; the state file has no step); Skip records "skipped". Decisions live in
+// setupmodel.js.
 import { dispatch, getJSON, sendJSON } from "./api.js";
 import { $, esc, toast } from "./dom.js";
-import { createFileBrowser } from "./filebrowser.js";
 import { hub } from "./hub.js";
 import { icon } from "./icons.js";
 import { refreshLLM, renderKeyForm, setLLMWaiting, startPull, testConnection } from "./llm.js";
 import { trapTab } from "./modal.js";
 import {
-  STEPS, aiPath, allowRemoteFor, containerBaseUrl, initialAnswers, leaveChoice, settingWrites, shouldOpen,
-  showSpending, waitingText, withLeaveChoice,
+  STEPS, aiPath, containerBaseUrl, initialAnswers, leaveChoice, remoteOffText, selectionWrite, settingWrites,
+  shouldOpen, showSpending, waitingText, withAIDefault, withLeaveChoice,
 } from "./setupmodel.js";
 
 const STEP_KEY = "netstead.setup.step";       // localStorage: the step Close left the wizard on
@@ -27,11 +28,14 @@ let found = null;     // the last /api/setup/probe reply: {probe, recommendation
 let llm = null;       // the last /api/llm/providers snapshot (status only, never a key)
 let step = STEPS[0];
 let aiChoice = null;  // "local" | "cloud" | "gateway" | "none" | null (nothing picked: same as Not now)
+let aiTouched = false; // the user changed the AI step (choice, provider or gateway) since setup last ended
+let firstRun = false; // no setup finished, skipped or waiting yet: the wizard's recommendations apply
 let waitingOn = null; // "ollama" | "key" | null
 let noteKind = null;  // "it" | "budget": the note shown in #setup-note
 let gatewayUrl = "";  // the gateway address saved in this run
 let initial = null, answers = null, leaveTouched = false;
-let opener = null, roots = null;
+let allowedRoots = []; // io.allowed_roots, shown read-only (only `netstead setup` or config files change it)
+let opener = null;
 
 const dialog = () => $("setup");
 const report = e => toast(e.message);
@@ -84,7 +88,9 @@ export async function openSetup(at = null) {
   llm = llmReply;
   initial = initialAnswers(settings.values);
   answers = { ...initial };
+  allowedRoots = [...settings.values.io.allowed_roots];
   leaveTouched = false;
+  firstRun = !(saved.state && saved.state.setup);
   aiChoice ??= choiceFromSelection();
   const kept = storage("local")?.getItem(STEP_KEY);
   go(at || (STEPS.includes(kept) ? kept : STEPS[0]));
@@ -112,8 +118,15 @@ async function closeKeepingPlace() {
   await saveState(waitingOn ? "waiting" : before === "waiting" ? null : before);
 }
 
+// Setup ended: the next Run setup again starts from the saved settings, not this run's AI answer.
+function forgetRun() {
+  aiChoice = null;
+  aiTouched = false;
+}
+
 async function skipAll() {
   waitingOn = null;
+  forgetRun();
   storage("local")?.removeItem(STEP_KEY);
   closeDialog();
   await saveState("skipped");
@@ -121,6 +134,7 @@ async function skipAll() {
 
 async function finish() {
   const tour = checked("setup-tour");
+  forgetRun();
   storage("local")?.removeItem(STEP_KEY);
   closeDialog();
   await saveState(waitingOn ? "waiting" : "done");
@@ -162,7 +176,7 @@ function renderAI() {
   const parts = [probe.ram_gb ? `${probe.ram_gb} GB memory` : null, probe.gpu && probe.gpu !== "apple" ? probe.gpu : null];
   $("setup-machine").textContent = `This computer: ${parts.filter(Boolean).join(", ") || "memory unknown"}. ${rec.reason}`;
   $("setup-local-label").textContent = rec.intent ? "Local model (Ollama), recommended" : "Local model (Ollama)";
-  if (aiChoice === null && rec.intent) aiChoice = "local";
+  if (aiChoice === null && rec.intent && firstRun) aiChoice = "local";
   pick("setup-ai", aiChoice);
   renderAIPane();
 }
@@ -222,7 +236,7 @@ function renderLocal() {
 function renderCloud() {
   show("setup-cloud", true);
   const select = $("setup-provider");
-  const keep = select.value;
+  const keep = select.value || found.select.provider; // first time: the provider already chosen, if it is a cloud one
   const remote = llm.providers.filter(p => p.kind === "remote");
   select.innerHTML = remote
     .map(p => `<option value="${esc(p.provider)}"${p.provider === keep ? " selected" : ""}>${esc(p.label)}</option>`).join("");
@@ -319,6 +333,7 @@ async function saveGatewayUrl() {
   if (!url) { $("setup-gateway-url").focus(); return; }
   await setUserSetting("llm.openai.base_url", url);
   gatewayUrl = url;
+  aiTouched = true;
   llm = await getJSON("/api/llm/providers");
   renderGateway();
 }
@@ -339,10 +354,13 @@ function chosenPair() {
   return row ? { provider, model: row.default_model } : null;
 }
 
+const aiChanged = () => firstRun || aiTouched;
+
 async function writeSelection() {
-  const pair = chosenPair();
+  const pair = selectionWrite(found.select, chosenPair(), aiChanged());
   if (!pair) return;
   await dispatch({ type: "set_setting", key: "select", value: pair, scope: "user" });
+  found = { ...found, select: pair };
   await refreshLLM();
 }
 
@@ -358,9 +376,8 @@ function providerKind() {
 
 function renderSettings() {
   if (!leaveTouched) {
-    const allow = allowRemoteFor(aiChoice, gatewayUrl || (providerRow("openai") || {}).base_url || "");
-    if (allow === false) answers = withLeaveChoice(answers, "nothing");
-    else if (allow === true && !answers.allowRemote) answers = withLeaveChoice(answers, "requests");
+    const baseUrl = gatewayUrl || (providerRow("openai") || {}).base_url || "";
+    answers = withAIDefault(answers, { aiChanged: aiChanged(), aiChoice, baseUrl });
   }
   $("setup-leave").value = leaveChoice(answers);
   const spend = showSpending(answers, providerKind());
@@ -375,16 +392,9 @@ function renderSettings() {
 }
 
 function renderRoots() {
-  $("setup-roots").innerHTML = answers.roots.length
-    ? answers.roots.map((r, i) => `<li><code>${esc(r)}</code><button class="iconbtn" data-remove="${i}" ` +
-      `data-tip="Remove this folder" aria-label="Remove ${esc(r)}">${icon("trash")}</button></li>`).join("")
+  $("setup-roots").innerHTML = allowedRoots.length
+    ? allowedRoots.map(r => `<li><code>${esc(r)}</code></li>`).join("")
     : '<li class="muted">Your home folder</li>';
-}
-
-function addRoot(entry) {
-  if (!answers.roots.includes(entry.path)) answers = { ...answers, roots: [...answers.roots, entry.path] };
-  show("setup-roots-fb", false);
-  renderRoots();
 }
 
 const numberOr = (el, blank) => (el.value === "" ? blank : Number(el.value));
@@ -399,10 +409,16 @@ function readSettings() {
   };
 }
 
+// Each changed answer is its own write: one that is refused is reported and the rest are still saved. A refused answer
+// stays changed, so the next Next tries it again.
 async function writeSettings() {
   readSettings();
-  for (const { key, value } of settingWrites(initial, answers)) await setUserSetting(key, value);
-  initial = { ...answers };
+  const failed = [];
+  for (const { key, value } of settingWrites(initial, answers)) {
+    try { await setUserSetting(key, value); } catch (e) { failed.push(`${key}: ${e.message}`); }
+  }
+  if (failed.length) toast(`Couldn't save ${failed.join("; ")}`);
+  else initial = { ...answers };
 }
 
 // ------------------------------------------------------------------ launch
@@ -437,10 +453,14 @@ export function wireSetup() {
   d.addEventListener("cancel", e => { e.preventDefault(); closeKeepingPlace().catch(report); }); // Escape
   $("setup-close").onclick = guard(closeKeepingPlace);
   $("setup-skip").onclick = guard(skipAll);
-  $("setup-back").onclick = () => go(STEPS[Math.max(0, STEPS.indexOf(step) - 1)]);
+  $("setup-back").onclick = () => {
+    if (step === "settings") readSettings(); // keep what was typed for when the user comes back
+    go(STEPS[Math.max(0, STEPS.indexOf(step) - 1)]);
+  };
   $("setup-next").onclick = guard(onNext);
   $("setup-ai-choice").onchange = e => {
     aiChoice = e.target.value;
+    aiTouched = true;
     if (waitingOn && !(aiChoice === "local" && waitingOn === "ollama") && !(aiChoice === "cloud" && waitingOn === "key")) {
       waitingOn = null;
     }
@@ -455,13 +475,15 @@ export function wireSetup() {
     waitingOn = e.target.value === "ask" ? "key" : null;
     renderAIPane();
   };
-  $("setup-provider").onchange = () => renderAIPane();
+  $("setup-provider").onchange = () => { aiTouched = true; renderAIPane(); };
   $("setup-recheck").onclick = guard(recheck);
   $("setup-pull").onclick = guard(pullRecommended);
   $("setup-ollama-save").onclick = guard(saveOllamaUrl);
   $("setup-gateway-save").onclick = guard(saveGatewayUrl);
   $("setup-test").onclick = guard(async () => {
     const provider = aiChoice === "gateway" ? "openai" : $("setup-provider").value;
+    const off = remoteOffText(initial.allowRemote, providerRow(provider));
+    if (off) { $("setup-test-result").textContent = off; return; }
     $("setup-test-result").textContent = "Testing…";
     const r = await testConnection(provider);
     $("setup-test-result").textContent = r.message;
@@ -469,15 +491,4 @@ export function wireSetup() {
   $("setup-note-copy").onclick = copyNote;
   $("setup-note-save").onclick = saveNote;
   $("setup-leave").onchange = e => { leaveTouched = true; answers = withLeaveChoice(answers, e.target.value); };
-  $("setup-root-add").onclick = () => {
-    roots ||= createFileBrowser($("setup-roots-fb"), { kinds: [], pickFolder: true, onPick: addRoot });
-    show("setup-roots-fb", true);
-    roots.show();
-  };
-  $("setup-roots").onclick = e => {
-    const b = e.target.closest("[data-remove]");
-    if (!b) return;
-    answers = { ...answers, roots: answers.roots.filter((_, i) => i !== Number(b.dataset.remove)) };
-    renderRoots();
-  };
 }

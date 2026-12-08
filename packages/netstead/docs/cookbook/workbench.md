@@ -56,8 +56,9 @@ shared network.
 
 On first launch the Workbench opens a setup dialog (Welcome, AI, Settings, Tour). It checks this computer, recommends
 a local model that fits its memory (or helps you add a cloud key or an agency gateway), asks four settings
-questions, and saves only the answers you change. Close keeps your place; Skip doesn't ask again. If a step waits on
-IT or a key, the robot's tooltip says so, and a click resumes setup.
+questions, and saves only the answers you change: running it again leaves your model and settings alone unless you
+change them. It shows the folders netstead may use; change those with `netstead setup`. Close keeps your place; Skip
+doesn't ask again. If a step waits on IT or a key, the robot's tooltip says so, and a click resumes setup.
 
 - **Run it again, or take the tour:** the life-buoy in the header is the Help menu: Documentation, Run setup again,
   Take the click tour.

@@ -1,5 +1,6 @@
 """Tests for the click tour's backend: the Leavenworth copy, in place or in a tour-only process, and idle shutdown."""
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -56,6 +57,15 @@ def test_start_with_nothing_open_opens_a_temp_copy_in_place(client, session):
     assert source.parent.name.startswith("netstead-tour-")
     assert not source.is_relative_to(leavenworth.csv_dir().parent)
     assert session.active == net_id
+    client.post("/api/setup/tour/end")
+
+
+def test_the_in_place_tour_open_stays_out_of_recent_networks(client, session, node_module):
+    # main.js passes every history entry to rememberRecent, which skips sources recents.js calls tour copies.
+    client.post("/api/setup/tour/start")
+    (opened,) = [e for e in session.history if e.action["type"] == "open_network" and e.ok]
+    source = opened.action["source"]
+    assert node_module("recents.js", ["isTourCopy"], f"isTourCopy({json.dumps(source)})") is True
     client.post("/api/setup/tour/end")
 
 

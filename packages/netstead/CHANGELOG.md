@@ -19,6 +19,11 @@ This file is for the **netstead** package only. The underlying generic engine `c
   Copy and Save, and saves only the settings that changed. Close keeps your place; Skip doesn't ask again. While setup
   waits on IT or a key, the robot's tooltip says so and a click resumes it. The life-buoy is now a Help menu:
   Documentation, Run setup again, Take the click tour.
+- **Running the setup wizard again changes only what you change.** Your model (`[select]`) and "What may leave this
+  computer" stay as they are unless you change the AI step; the allowed folders are shown read-only (change them
+  with `netstead setup`); a refused setting is reported without blocking the others; the click tour's copy never
+  shows up in Recent networks; Escape that closes the key field, the color-ramp popover or Settings no longer also
+  closes the wizard or skips the tour.
 - **Workbench spotlight tour engine and the click tour's steps.** A dimmed overlay with a cut-out around each step's
   `data-tour` target and a one-line bubble (Next, Show me, Skip; Escape skips). Doing steps finish on the real event
   (a color-by change, Details opening, a staged edit, validation, a card or an undo). Start it from Help → Take the

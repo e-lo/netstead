@@ -48,6 +48,8 @@ START_TIMEOUT_S = 30.0
 
 _CARDS_PLUGIN = "project_cards"
 _LABEL = "Leavenworth (tour)"
+#: The tour's temporary folders start with this; the Workbench keeps them out of Recent networks (recents.js).
+_FOLDER_PREFIX = "netstead-tour-"
 _RUN_CLI = "from netstead.cli.app import app; app()"
 
 
@@ -77,7 +79,7 @@ def copy_sample(dest: Path) -> Path:
 
 def make_tour_folder() -> Path:
     """A new temporary folder holding a copy of the sample (``netstead-tour-*``)."""
-    folder = Path(tempfile.mkdtemp(prefix="netstead-tour-")).resolve()
+    folder = Path(tempfile.mkdtemp(prefix=_FOLDER_PREFIX)).resolve()
     try:
         copy_sample(folder)
     except BaseException:

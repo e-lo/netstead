@@ -592,7 +592,9 @@ export function renderKeyForm(cell, provider, { onClose = () => {}, onSaved = ()
   cell.querySelector(".kcancel").onclick = close;
   input.onkeydown = e => {
     if (e.key === "Enter") save();
-    else if (e.key === "Escape") { e.stopPropagation(); close(); } // close the key form, not the Settings dialog
+    // Close the key form only: stopPropagation keeps it from the Settings dialog, preventDefault from the setup
+    // wizard's <dialog> (its cancel) and a running tour.
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
   };
   input.focus();
 }

@@ -1304,6 +1304,15 @@ def test_recent_entries_dedupe_by_path_keeping_the_newest(node_module):
     assert recent_entries(node_module, stored) == [{"label": "first", "path": "/a"}, {"label": "b", "path": "/b"}]
 
 
+def test_recent_entries_leave_out_the_click_tour_copy(node_module):
+    stored = [
+        {"source": "/var/folders/x/T/netstead-tour-ab12/leavenworth", "label": "Leavenworth (tour)"},
+        {"source": "C:\\Temp\\netstead-tour-cd34\\leavenworth", "label": "Leavenworth (tour)"},
+        {"source": "/data/netstead-tours-notes/net", "label": "mine"},
+    ]
+    assert recent_entries(node_module, stored) == [{"label": "mine", "path": "/data/netstead-tours-notes/net"}]
+
+
 def test_recent_entries_tolerate_garbage(node_module):
     assert recent_entries(node_module, None) == []
     assert recent_entries(node_module, [{"label": "no source"}, None, {"source": "/x/"}]) == [
@@ -1930,7 +1939,6 @@ def test_setup_initial_answers_read_the_settings(node_module):
         "projectContext": "auto",
         "costGuardUsd": 1.0,
         "monthlyCapUsd": None,
-        "roots": [],
         "format": "parquet",
         "spec": "0.95",
     }
@@ -1940,15 +1948,87 @@ def test_setup_writes_only_the_changed_settings(node_module):
     expr = (
         f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
         " return [settingWrites(a, {...a}), settingWrites(a, {...a, allowRemote: false}),"
-        " settingWrites(a, {...a, roots: ['/data'], monthlyCapUsd: 20})]; })()"
+        " settingWrites(a, {...a, format: 'csv', monthlyCapUsd: 20})]; })()"
     )
     none, one, two = node_module("setupmodel.js", ["initialAnswers", "settingWrites"], expr)
     assert none == []
     assert one == [{"key": "llm.allow_remote", "value": False}]
     assert two == [
         {"key": "assistant.monthly_cap_usd", "value": 20},
-        {"key": "io.allowed_roots", "value": ["/data"]},
+        {"key": "io.default_format", "value": "csv"},
     ]
+
+
+def test_setup_never_writes_the_allowed_folders(node_module):
+    # The action API refuses io.allowed_roots at every scope: the wizard shows them and `netstead setup` changes them.
+    expr = (
+        f"(() => {{ const v = {_SETUP_VALUES}; const a = initialAnswers(v);"
+        " return settingWrites(a, {...a, roots: ['/data']}); })()"
+    )
+    assert node_module("setupmodel.js", ["initialAnswers", "settingWrites"], expr) == []
+
+
+_SETUP_FN = ["initialAnswers", "settingWrites", "selectionWrite", "withAIDefault"]
+
+
+def test_setup_rerun_without_changes_writes_nothing(node_module):
+    # A user on qwen3:8b with cloud allowed clicks through every step: no [select], no allow_remote, nothing.
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        " const after = withAIDefault(a, {aiChanged: false, aiChoice: 'local'});"
+        " return {settings: settingWrites(a, after),"
+        "  select: selectionWrite({provider: 'ollama', model: 'qwen3:8b'},"
+        "   {provider: 'ollama', model: 'qwen3:4b'}, false)};"
+        " })()"
+    )
+    assert node_module("setupmodel.js", _SETUP_FN, expr) == {"settings": [], "select": None}
+
+
+def test_setup_first_run_or_changed_ai_step_writes_its_defaults(node_module):
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        " const after = withAIDefault(a, {aiChanged: true, aiChoice: 'local'});"
+        " return {settings: settingWrites(a, after),"
+        "  select: selectionWrite({provider: 'stub', model: null}, {provider: 'ollama', model: 'qwen3:4b'}, true)};"
+        " })()"
+    )
+    assert node_module("setupmodel.js", _SETUP_FN, expr) == {
+        "settings": [{"key": "llm.allow_remote", "value": False}],
+        "select": {"provider": "ollama", "model": "qwen3:4b"},
+    }
+
+
+def test_setup_select_is_written_only_when_it_differs(node_module):
+    expr = (
+        "[selectionWrite({provider: 'anthropic', model: 'claude-opus-5-5'},"
+        "  {provider: 'anthropic', model: 'claude-opus-5-5'}, true),"
+        " selectionWrite({provider: 'anthropic', model: null}, null, true)]"
+    )
+    assert node_module("setupmodel.js", ["selectionWrite"], expr) == [None, None]
+
+
+def test_setup_ai_default_turns_cloud_on_only_when_off(node_module):
+    expr = (
+        "[withAIDefault({allowRemote: false, projectContext: 'auto'}, {aiChanged: true, aiChoice: 'cloud'}),"
+        " withAIDefault({allowRemote: true, projectContext: 'on'}, {aiChanged: true, aiChoice: 'cloud'}),"
+        " withAIDefault({allowRemote: true, projectContext: 'on'},"
+        "  {aiChanged: true, aiChoice: 'gateway', baseUrl: 'http://127.0.0.1:4000/v1'})]"
+    )
+    assert node_module("setupmodel.js", ["withAIDefault"], expr) == [
+        {"allowRemote": True, "projectContext": "auto"},
+        {"allowRemote": True, "projectContext": "on"},
+        {"allowRemote": True, "projectContext": "on"},
+    ]
+
+
+def test_setup_test_connection_says_where_cloud_turns_on(node_module):
+    expr = (
+        "[remoteOffText(false, {provider: 'anthropic', local: false}), remoteOffText(true, {local: false}),"
+        " remoteOffText(false, {local: true}), remoteOffText(false, null)]"
+    )
+    off, *rest = node_module("setupmodel.js", ["remoteOffText"], expr)
+    assert "turn them on in the next step" in off
+    assert rest == [None, None, None]
 
 
 def test_setup_asks_about_spending_only_after_a_cloud_provider(node_module):
@@ -1970,7 +2050,8 @@ def test_setup_allow_remote_default_follows_the_ai_choice(node_module):
 
 def test_setup_what_may_leave_maps_to_two_settings(node_module):
     expr = (
-        "[leaveChoice({allowRemote: false, projectContext: 'on'}), leaveChoice({allowRemote: true, projectContext: 'on'}),"
+        "[leaveChoice({allowRemote: false, projectContext: 'on'}),"
+        " leaveChoice({allowRemote: true, projectContext: 'on'}),"
         " leaveChoice({allowRemote: true, projectContext: 'auto'}),"
         " withLeaveChoice({allowRemote: true, projectContext: 'on'}, 'requests'),"
         " withLeaveChoice({allowRemote: true, projectContext: 'off'}, 'notes'),"

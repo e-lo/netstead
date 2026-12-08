@@ -360,7 +360,6 @@
   .setup-roots { display:flex; align-items:flex-start; gap:6px; }
   #setup-roots { list-style:none; margin:0; padding:0; flex:1; font-size:12.5px; }
   #setup-roots li { display:flex; align-items:center; gap:6px; min-height:30px; }
-  #setup-roots-fb { max-height:220px; overflow:auto; }
   #setup-back { margin-right:auto; }  /* Back on the left; Skip and Next on the right */
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0);
              white-space:nowrap; border:0; }

@@ -134,5 +134,6 @@ export function wireSettings() {
     if (b) save(b.dataset.reset, null, b.dataset.scope);
   };
   $("settings").addEventListener("keydown", e => trapTab($("settings"), e));
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && settingsOpen()) closeSettings(); });
+  // preventDefault: Escape used here must not also skip a running tour (tour.js)
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && settingsOpen()) { e.preventDefault(); closeSettings(); } });
 }

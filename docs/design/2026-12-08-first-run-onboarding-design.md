@@ -197,7 +197,7 @@ million tokens) on each remote model, plus a `prices_checked` date on the provid
 |---|---|
 | What may leave this machine? *Nothing* / *Requests to my chosen cloud provider* / *…and project notes* | new `llm.allow_remote` (bool); existing `llm.quality.project_context` |
 | Spending limit per request, and per month | the chat-first cost guard amount (default $1); a new monthly cap in dollars |
-| Where your networks are, and the format to save in | `io.allowed_roots` (folder picker); `io.default_format` (CSV for other tools, Parquet for size) |
+| Where your networks are, and the format to save in | `io.allowed_roots` (the Workbench shows them; `netstead setup` changes them, since the action API refuses that key); `io.default_format` (CSV for other tools, Parquet for size) |
 | GMNS spec version | `io.spec_version` |
 
 **`llm.allow_remote` is enforced, not only a filter** *(my call)*: the registry refuses to build a remote provider

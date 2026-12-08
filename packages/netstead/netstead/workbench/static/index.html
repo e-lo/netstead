@@ -398,15 +398,13 @@
             <input id="setup-guard" class="setup-spend" type="number" min="0" step="0.1" />
             <label for="setup-cap" class="setup-spend">Spending limit per month ($)</label>
             <input id="setup-cap" class="setup-spend" type="number" min="0" step="1" placeholder="no limit" />
-            <span class="form-lbl">Where your networks are</span>
-            <div class="setup-roots"><ul id="setup-roots"></ul>
-              <button class="iconbtn" id="setup-root-add" data-icon="folder-plus" data-tip="Add a folder" aria-label="Add a folder"></button></div>
+            <span class="form-lbl">Where your networks are <button class="iconbtn info" id="setup-roots-info" data-icon="info" data-tip="Change these folders with netstead setup in a terminal." aria-label="Change these folders with netstead setup in a terminal."></button></span>
+            <div class="setup-roots"><ul id="setup-roots"></ul></div>
             <label for="setup-format">Save networks as</label>
             <select id="setup-format"><option value="parquet">Parquet (smaller and faster)</option><option value="csv">CSV (opens in other tools)</option></select>
             <label for="setup-spec">GMNS spec version</label>
             <input id="setup-spec" spellcheck="false" />
           </div>
-          <div class="fb" id="setup-roots-fb" hidden></div>
         </section>
         <section class="setup-step" data-step="tour" hidden>
           <p class="setup-line">Take a tour? <button class="iconbtn info" id="setup-tour-info" data-icon="info" data-tip="Start it any time from the Help menu." aria-label="Start it any time from the Help menu."></button></p>

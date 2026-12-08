@@ -6,7 +6,7 @@ import { $, esc, toast } from "./dom.js";
 import { dirtyBadge, editSummary, saveIconState } from "./editmodel.js";
 import { hub } from "./hub.js";
 import { icon } from "./icons.js";
-import { recentEntries } from "./recents.js";
+import { isTourCopy, recentEntries } from "./recents.js";
 import { openSetup } from "./setup.js";
 import { derivedTitle, networkBadge } from "./tabs.js";
 import { validityState } from "./validity.js";
@@ -51,12 +51,13 @@ function renderRecents() {
     : '<span class="empty">No recent networks</span>';
 }
 
-// Called for every history entry (from the UI, Python, or the CLI): remember successful opens and builds.
+// Called for every history entry (from the UI, Python, or the CLI): remember successful opens and builds, except the
+// click tour's copy of the sample.
 export function rememberRecent(entry) {
   if (!entry.ok) return;
   const a = entry.action;
   const raw = a.type === "open_network" ? a.source : a.type === "build_network" ? entry.result.output : null;
-  if (!raw) return;
+  if (!raw || isTourCopy(raw)) return;
   const source = withoutSecrets(raw);
   const label = a.label || (a.type === "build_network" ? a.name : source.replace(/[\\/]+$/, "").split(/[\\/]/).pop());
   saveRecent([{ source, label }, ...loadRecent().filter(r => r.source !== source)].slice(0, RECENT_MAX));

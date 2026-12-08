@@ -209,5 +209,6 @@ function wireRampMenu() {
     else if (rampOpen) setRampOpen(null);
   });
   document.addEventListener("click", e => { if (rampOpen && !e.composedPath().includes($("layers-card"))) setRampOpen(null); });
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && rampOpen) setRampOpen(null); });
+  // preventDefault: Escape used here must not also skip a running tour (tour.js)
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && rampOpen) { e.preventDefault(); setRampOpen(null); } });
 }

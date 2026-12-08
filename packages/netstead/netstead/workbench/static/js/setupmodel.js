@@ -17,13 +17,13 @@ export function containerBaseUrl(kind) {
   return kind === "podman" ? "http://host.containers.internal:11434" : "http://host.docker.internal:11434";
 }
 
-// The Settings step's answers and the setting each one is saved to (user scope).
+// The Settings step's answers and the setting each one is saved to (user scope). The allowed folders
+// (io.allowed_roots) are shown, not asked: the action API refuses that key at every scope, so `netstead setup` sets it.
 const ANSWER_KEYS = {
   allowRemote: "llm.allow_remote",
   projectContext: "llm.quality.project_context",
   costGuardUsd: "assistant.cost_guard_usd",
   monthlyCapUsd: "assistant.monthly_cap_usd",
-  roots: "io.allowed_roots",
   format: "io.default_format",
   spec: "io.spec_version",
 };
@@ -35,7 +35,6 @@ export function initialAnswers(values) {
     projectContext: values.llm.quality.project_context,
     costGuardUsd: values.assistant.cost_guard_usd,
     monthlyCapUsd: values.assistant.monthly_cap_usd ?? null,
-    roots: [...values.io.allowed_roots],
     format: values.io.default_format,
     spec: values.io.spec_version,
   };
@@ -46,6 +45,14 @@ export function settingWrites(initial, answers) {
   return Object.entries(ANSWER_KEYS)
     .filter(([name]) => JSON.stringify(initial[name]) !== JSON.stringify(answers[name]))
     .map(([name, key]) => ({ key, value: answers[name] }));
+}
+
+// The [select] pair to write after the AI step, or null. Only when the user changed the AI step in this run (or it is
+// the first run) and the pair differs from `current`: clicking through a re-run keeps the model already chosen.
+export function selectionWrite(current, pair, aiChanged) {
+  if (!aiChanged || !pair) return null;
+  if (current && current.provider === pair.provider && current.model === pair.model) return null;
+  return pair;
 }
 
 // "What may leave this machine?": nothing, requests to the chosen cloud provider, or those and project notes.
@@ -80,6 +87,24 @@ export function allowRemoteFor(aiChoice, baseUrl = "") {
   if (aiChoice === "cloud") return true;
   if (aiChoice === "gateway") return isLocalUrl(baseUrl) ? null : true;
   return null;
+}
+
+// The Settings step's answers with the AI step's default for llm.allow_remote applied, only when the AI choice
+// changed in this run (or it is the first run): a re-run that leaves the AI step alone keeps allow_remote as it is.
+export function withAIDefault(answers, { aiChanged, aiChoice, baseUrl = "" }) {
+  if (!aiChanged) return answers;
+  const allow = allowRemoteFor(aiChoice, baseUrl);
+  if (allow === false) return withLeaveChoice(answers, "nothing");
+  if (allow === true && !answers.allowRemote) return withLeaveChoice(answers, "requests");
+  return answers;
+}
+
+// The AI step's Test connection result line when cloud providers are off and `row` (an /api/llm/providers row) is off
+// this machine: the test would only be refused, so say where to turn them on. Null when the test can run.
+export function remoteOffText(allowRemote, row) {
+  if (allowRemote || !row || row.local) return null;
+  return "Cloud providers are off on this computer: turn them on in the next step (What may leave this computer), " +
+    "then test from Language models.";
 }
 
 // Whether to open the wizard at launch from GET /api/setup/state: never once setup was finished, skipped or is

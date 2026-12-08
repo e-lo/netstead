@@ -31,6 +31,14 @@ budget note only.
 - `budget_note` takes `sends: list[str]` (what the user lets leave the machine), not a single value.
 - `prices_checked` is set only on providers whose models have prices.
 - Recommendation thresholds follow the design's table (fixed in `5b58d8ca`).
+- When `llm.allow_remote` is off, remote providers are shown as unavailable with the reason, not hidden: the
+  Language models panel's rows say "Cloud providers are turned off (llm.allow_remote)…", and the wizard's cloud
+  list still offers them (its Test connection says to turn them on in the Settings step). The header's model picker
+  lists usable providers only, as before.
+- The wizard shows the allowed folders (`io.allowed_roots`) read-only, with an ⓘ pointing to `netstead setup`: the
+  action API refuses that key at every scope, so the Workbench can't save it.
+- Re-running setup writes only what the user changes: `[select]` and the AI step's default for "What may leave this
+  computer" apply only when the AI step changed in this run, or on the first run.
 
 ## Global Constraints
 
