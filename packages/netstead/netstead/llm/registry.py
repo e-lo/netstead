@@ -180,7 +180,7 @@ class ProviderRegistry:
         return _local_default(info, installed)
 
     def _require_remote_allowed(self, name: str) -> None:
-        """Raise :class:`RemoteNotAllowed` when ``llm.allow_remote`` is off and ``name``'s endpoint is off this machine."""
+        """Raise :class:`RemoteNotAllowed` when remote is off and ``name``'s endpoint is off this machine."""
         if not self.settings.allow_remote and not is_local_url(self.base_url(name)):
             raise RemoteNotAllowed(name)
 
