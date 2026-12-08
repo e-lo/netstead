@@ -8,6 +8,9 @@ This file is for the **netstead** package only. The underlying generic engine `c
 
 ### Added
 
+- **`llm.allow_remote` turns cloud providers off, enforced.** When false, the registry refuses to build any provider
+  whose endpoint is not on this machine (`RemoteNotAllowed`), makes no request to one, and marks it unusable in the
+  status rows. New spending settings `assistant.cost_guard_usd` (default 1.0) and `assistant.monthly_cap_usd`.
 - **LLM catalog carries prices and larger Qwen models.** `models.toml` models may set `price_in_per_mtok` /
   `price_out_per_mtok` (the three Anthropic models do) and providers `prices_checked`; `qwen3:14b` and `qwen3:32b` join
   the Ollama list.

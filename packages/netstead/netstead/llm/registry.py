@@ -14,7 +14,7 @@ from collections.abc import Iterator, Mapping
 from typing import TYPE_CHECKING, Any, Literal
 
 from .catalog import Catalog, ProviderInfo, load_catalog
-from .errors import LLMError
+from .errors import LLMError, RemoteNotAllowed
 from .providers import ADAPTERS, OllamaProvider
 from .providers.ollama import PULL_CHUNK_TIMEOUT_S, PullProgress
 from .secrets import KeyringLike, KeySlot, SecretStore, origin_of
@@ -182,6 +182,8 @@ class ProviderRegistry:
     def provider(self, name: str, *, timeout_s: float | None = None) -> LLMProvider:
         """An adapter for ``name`` holding its key; raises :class:`~netstead.llm.errors.MissingKey` if there is none."""
         info = self.catalog[name]
+        if not self.settings.allow_remote and not is_local_url(self.base_url(name)):
+            raise RemoteNotAllowed(name)
         key = "" if info.kind == "local" else self.secrets.get(self.slot(name), info.label)
         kwargs: dict[str, Any] = dict(
             api_key=key,
@@ -225,6 +227,11 @@ class ProviderRegistry:
             "error": None,
             "models": None,
         }
+        if not self.settings.allow_remote and not row["local"]:
+            if info.kind == "remote":  # the key is still there; only the policy blocks it
+                row.update(self.secrets.status(self.slot(name)))
+            row["error"] = str(RemoteNotAllowed(name))
+            return row
         if info.kind == "local":
             try:
                 installed = self._probe_installed(name)

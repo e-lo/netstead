@@ -6,7 +6,7 @@ import httpx
 import pytest
 from netstead.config import SelectSettings, load_settings
 from netstead.llm import registry as registry_module
-from netstead.llm.errors import MissingKey, ProviderUnavailable
+from netstead.llm.errors import MissingKey, ProviderUnavailable, RemoteNotAllowed
 from netstead.llm.registry import build_registry, is_local_url
 from netstead.llm.secrets import KEYRING_SERVICE
 
@@ -316,3 +316,62 @@ def test_make_parser_uses_the_installed_stand_in_unless_a_model_is_chosen(make, 
     reg = make()
     assert make_parser(SelectSettings(provider="ollama"), reg).model == "qwen2.5:7b"
     assert make_parser(SelectSettings(provider="ollama", model="qwen3:8b"), reg).model == "qwen3:8b"
+
+
+_OFF = {"llm.allow_remote": False}
+_REMOTE_OFF_MESSAGE = "Cloud providers are turned off (llm.allow_remote). Turn it on in Settings or pick a local model."
+
+
+def test_remote_provider_refused_when_remote_off(make, fake_keyring):
+    fake_keyring.set_password(KEYRING_SERVICE, "anthropic", "sk-ant-secret-value")
+    reg = make(_OFF)
+    with pytest.raises(RemoteNotAllowed, match=r"llm\.allow_remote") as raised:
+        reg.provider("anthropic")
+    assert str(raised.value) == _REMOTE_OFF_MESSAGE and raised.value.provider == "anthropic"
+    assert reg.provider("ollama") is not None
+    assert make().provider("anthropic") is not None  # default: remote allowed
+
+
+def test_no_request_leaves_the_machine_when_remote_off(make, fake_keyring, fake_api):
+    from netstead.select.parse import make_parser
+
+    fake_keyring.set_password(KEYRING_SERVICE, "anthropic", "sk-ant-secret-value")
+    fake_api.add("GET", "/api/tags", body=_tags("qwen3:8b"))
+    reg = make(_OFF)
+    reg.status()
+    with pytest.raises(RemoteNotAllowed):
+        make_parser(SelectSettings(provider="anthropic"), reg)
+    result = reg.test("anthropic")
+    assert result["ok"] is False and result["error_type"] == "RemoteNotAllowed"
+    assert fake_api.requests, "the local probe should still have run"
+    assert {r.url.host for r in fake_api.requests} <= {"localhost", "127.0.0.1"}
+
+
+def test_status_marks_remote_unusable_with_reason(make, fake_keyring, fake_api):
+    fake_keyring.set_password(KEYRING_SERVICE, "anthropic", "sk-ant-secret-value")
+    fake_api.add("GET", "/api/tags", body=_tags("qwen3:8b"))
+    rows = {row["provider"]: row for row in make(_OFF).status()}
+    for name in ("anthropic", "openai", "gemini"):
+        assert rows[name]["usable"] is False and rows[name]["error"] == _REMOTE_OFF_MESSAGE
+    assert rows["anthropic"]["configured"] is True  # the key is still there; only the policy blocks it
+    assert rows["ollama"]["usable"] is True and rows["ollama"]["error"] is None
+
+
+def test_openai_gateway_on_localhost_is_allowed(make, fake_keyring):
+    reg = make({**_OFF, "llm.openai.base_url": "http://127.0.0.1:4000/v1"})
+    fake_keyring.set_password(KEYRING_SERVICE, reg.slot("openai").name, "gateway-key")
+    assert reg.provider("openai").base_url == "http://127.0.0.1:4000/v1"
+    row = next(r for r in reg.status() if r["provider"] == "openai")
+    assert row["usable"] is True and row["error"] is None
+
+
+def test_spending_defaults():
+    from netstead.config import AssistantSettings
+    from pydantic import ValidationError
+
+    a = AssistantSettings()
+    assert a.cost_guard_usd == 1.0 and a.monthly_cap_usd is None
+    assert AssistantSettings(cost_guard_usd=0, monthly_cap_usd=0).monthly_cap_usd == 0
+    for bad in ({"cost_guard_usd": -1}, {"monthly_cap_usd": -0.5}):
+        with pytest.raises(ValidationError):
+            AssistantSettings(**bad)

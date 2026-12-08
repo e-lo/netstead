@@ -17,6 +17,7 @@ __all__ = [
     "ProviderTimeout",
     "ProviderUnavailable",
     "RateLimited",
+    "RemoteNotAllowed",
     "ToolsUnsupported",
 ]
 
@@ -45,6 +46,17 @@ class RateLimited(LLMError):
         """Also keep the provider's ``Retry-After`` hint when it sent one."""
         super().__init__(provider, message)
         self.retry_after_s = retry_after_s
+
+
+class RemoteNotAllowed(LLMError):
+    """``llm.allow_remote`` is off and the provider's endpoint is not on this machine."""
+
+    def __init__(self, provider: str) -> None:
+        """The message is fixed: it names the setting and both ways out."""
+        super().__init__(
+            provider,
+            "Cloud providers are turned off (llm.allow_remote). Turn it on in Settings or pick a local model.",
+        )
 
 
 class ProviderTimeout(LLMError):

@@ -148,6 +148,7 @@ Each `RuleSettings` value has `enabled: bool = true`, `severity_override: "error
 | Key | Type | Default | Meaning | Applies |
 |---|---|---|---|---|
 | `llm.anthropic.base_url` | `str \| None` | `None` | Endpoint override (`None`: the official endpoint). Must be `http(s)`, no userinfo, query or fragment. | live |
+| `llm.allow_remote` | `bool` | `true` | When `false`, no provider whose endpoint is off this machine is built, probed or called; the Workbench marks it unusable and says why. A `base_url` on `localhost` / `127.0.0.1` (a local gateway) still works. | live |
 | `llm.anthropic.timeout_s` | `float` (0 < x ≤ 600) | `60.0` | Whole-request timeout. | live |
 | `llm.openai.base_url` | `str \| None` | `None` | As above (any OpenAI-compatible server). | live |
 | `llm.openai.timeout_s` | `float` (0 < x ≤ 600) | `60.0` | As above. | live |
@@ -187,6 +188,8 @@ Each `RuleSettings` value has `enabled: bool = true`, `severity_override: "error
 | `assistant.output_token_limit` | `int` (128–8192) | `1024` | Output tokens per model call. | live |
 | `assistant.context_max_chars` | `int` (1000–100000) | `12000` | Cap on the session state sent (grounded extras give way first). | live |
 | `assistant.remote_token_budget` | `int` (0–10000000) | `200000` | Tokens a remote provider may spend this session before the assistant stops. | live |
+| `assistant.cost_guard_usd` | `float` (≥ 0) | `1.0` | Estimated cost in US dollars above which a single request asks first. | live |
+| `assistant.monthly_cap_usd` | `float \| None` (≥ 0) | `None` | Estimated monthly spend on remote providers at which the assistant stops (`None`: no cap). | live |
 | `assistant.compact_tools` | `"auto" \| "on" \| "off"` | `"auto"` | Offer a small model fewer tools per question (`auto`: on for a local endpoint). | live |
 
 The default `assistant.actions` list is `select`, `clear_selection`, `pin_anchor`, `save_selection`, `use_selection`, `style`, `filter`, `navigate`, `set_active_network`, `run_validation`, `edit_cells`, `delete_rows`, `undo_edit`, `save_network` (`netstead.config.DEFAULT_ASSISTANT_ACTIONS`). It uses `select.provider` / `select.model` and the `llm.quality` privacy gates.
