@@ -1,6 +1,6 @@
 # First-run setup and tours
 
-Status: **accepted** · Date: 2026-12-08 · Owner: Elizabeth Sall
+Status: **accepted; Phase 1 implemented (PR pending)** · Date: 2026-12-08 · Owner: Elizabeth Sall
 
 Related: [NL providers](2026-10-02-nl-providers-design.md) (keys, catalog, Ollama pulls) ·
 [Chat-first scope](2026-11-20-chat-first-scope.md) (routing levels, cost guard, chat panel) ·

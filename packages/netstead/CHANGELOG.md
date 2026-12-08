@@ -30,7 +30,8 @@ This file is for the **netstead** package only. The underlying generic engine `c
   where you left it. New routes `POST /api/setup/tour/start` and `/api/setup/tour/end` (loopback-only).
 - **`llm.allow_remote` turns cloud providers off, enforced.** When false, the registry refuses to build any provider
   whose endpoint is not on this machine (`RemoteNotAllowed`), makes no request to one, and marks it unusable in the
-  status rows. New spending settings `assistant.cost_guard_usd` (default 1.0) and `assistant.monthly_cap_usd`.
+  status rows. New spending settings `assistant.cost_guard_usd` (default 1.0) and `assistant.monthly_cap_usd`, saved and shown in
+  the budget note; nothing enforces them yet. The pull path honors `llm.allow_remote` too.
 - **LLM catalog carries prices and larger Qwen models.** `models.toml` models may set `price_in_per_mtok` /
   `price_out_per_mtok` (the three Anthropic models do) and providers `prices_checked`; `qwen3:14b` and `qwen3:32b` join
   the Ollama list.

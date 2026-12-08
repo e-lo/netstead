@@ -52,6 +52,27 @@ shared network.
 > this server, and an exposed bind exposes their routes and Actions too. Install only plugins you trust,
 > and turn one off with `[app] disabled_plugins = ["<id>"]`.
 
+## First launch
+
+On first launch the Workbench opens a setup dialog (Welcome, AI, Settings, Tour). It checks this computer, recommends
+a local model that fits its memory (or helps you add a cloud key or an agency gateway), asks four settings
+questions, and saves only the answers you change. Close keeps your place; Skip doesn't ask again. If a step waits on
+IT or a key, the robot's tooltip says so, and a click resumes setup.
+
+- **Run it again, or take the tour:** the life-buoy in the header is the Help menu: Documentation, Run setup again,
+  Take the click tour.
+- **Notes for others:** when IT has to install Ollama or a manager has to approve an API key, the wizard shows a
+  ready-to-forward note with Copy and Save. The terminal equivalents are `netstead setup --it-note` and
+  `--budget-note` (see [Run `netstead setup`](../install.md#5-run-netstead-setup-optional)). The monthly cap and
+  `assistant.cost_guard_usd` are saved and printed in the budget note; nothing enforces them yet.
+- **Cloud off:** set `llm.allow_remote = false` to block every request to a non-local endpoint, model pulls
+  included.
+- **Exposed bind:** with `--host` set to a non-loopback address the wizard does not open; a notice points to
+  `netstead setup` on the server.
+- **The click tour** runs on a copy of the Leavenworth sample, never your data. With nothing open it opens in this
+  tab. With a network open it starts a tour-only Workbench on another port in a new tab, which stops about a minute
+  after that tab closes.
+
 ## Open or import a network
 
 **Open → Browse / import…** opens a wizard with four sources:

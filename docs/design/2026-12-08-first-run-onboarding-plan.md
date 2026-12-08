@@ -1,6 +1,6 @@
 # First-run setup and click tour (Phase 1) Implementation Plan
 
-Status: **accepted** · Date: 2026-12-08 · Owner: Elizabeth Sall
+Status: **implemented (PR pending)** · Date: 2026-12-08 · Owner: Elizabeth Sall
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -20,6 +20,17 @@ tour, `assistant.routing`) is out of scope here.
 **Deviation from the design:** the monthly cap's running total in the model tooltip moves to Phase 2. It needs
 per-call cost accounting, which the chat-first cost guard builds; Phase 1 saves `monthly_cap_usd` and uses it in the
 budget note only.
+
+## Deviations
+
+- The monthly cap's running total moved to Phase 2 (above).
+- The wizard's current step stays in `localStorage`, not in `onboarding.json`.
+- Allowed roots for the tour copy are a server-only `Session.allow_root` / `forget_root`, not a session-scope
+  `set_setting`.
+- The tour-only Workbench is spawned with `python -c` because the package has no `__main__`.
+- `budget_note` takes `sends: list[str]` (what the user lets leave the machine), not a single value.
+- `prices_checked` is set only on providers whose models have prices.
+- Recommendation thresholds follow the design's table (fixed in `5b58d8ca`).
 
 ## Global Constraints
 
