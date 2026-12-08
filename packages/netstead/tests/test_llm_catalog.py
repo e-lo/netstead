@@ -120,8 +120,9 @@ def test_remote_models_carry_prices():
         "claude-sonnet-5-5": (2, 10),
         "claude-opus-5-5": (4, 20),
     }
-    for name in ("anthropic", "openai", "gemini"):
-        assert cat[name].prices_checked, name
+    for provider in cat.providers.values():
+        priced = any(m.price_in_per_mtok is not None for m in provider.models)
+        assert bool(provider.prices_checked) == priced, provider.name
 
 
 def test_ollama_catalog_has_the_recommended_sizes():
@@ -138,3 +139,9 @@ def test_overlay_may_set_prices(tmp_path):
     )
     model = load_catalog(tmp_path)["openai"].model("my-model")
     assert (model.price_in_per_mtok, model.price_out_per_mtok) == (1.5, 6)
+
+
+def test_overlay_rejects_a_negative_price(tmp_path):
+    (tmp_path / CATALOG_OVERLAY).write_text('[[openai.models]]\nid = "my-model"\nprice_in_per_mtok = -1\n')
+    with pytest.raises(ValueError, match="price_in_per_mtok"):
+        load_catalog(tmp_path)

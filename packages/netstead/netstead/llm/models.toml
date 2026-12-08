@@ -80,7 +80,6 @@ kind = "remote"
 base_url = "https://api.openai.com/v1"
 key_env = ["NETSTEAD_OPENAI_API_KEY", "OPENAI_API_KEY"]
 default_model = "gpt-6-luna"
-prices_checked = "2026-10-05"
 
 # Verified 2026-10-05 against https://developers.openai.com/api/docs/models (platform.openai.com/docs/models
 # redirects there). gpt-4.1-mini/gpt-4.1/gpt-5 no longer appear anywhere on that page (checked verbatim,
@@ -117,7 +116,6 @@ kind = "remote"
 base_url = "https://generativelanguage.googleapis.com/v1beta"
 key_env = ["NETSTEAD_GEMINI_API_KEY", "GEMINI_API_KEY"]
 default_model = "gemini-2.5-flash-lite"
-prices_checked = "2026-10-05"
 
 # Verified 2026-10-05 against https://ai.google.dev/gemini-api/docs/models: the id is correct and the page
 # states the 2.5 models "are not deprecated and will continue to be served until further notice through the
@@ -186,8 +184,8 @@ tools = true
 thinking = false
 size_gb = 4.7
 
-# Verified 2026-12-08 against https://ollama.com/library/qwen3: qwen3:14b is listed at 9.3GB and
-# qwen3:32b at 20GB (the "tools" and "thinking" badges apply to the whole qwen3 library).
+# qwen3:14b (9.3GB) and qwen3:32b (20GB): sizes from the Ollama library listing
+# (https://ollama.com/library/qwen3), NOT re-checked live. Verify before a release.
 [[ollama.models]]
 id = "qwen3:14b"
 label = "Qwen 3 14B"

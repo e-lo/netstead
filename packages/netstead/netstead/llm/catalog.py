@@ -8,6 +8,7 @@ A provider without an adapter in :mod:`netstead.llm.providers` is ignored.
 
 from __future__ import annotations
 
+import math
 import tomllib
 from dataclasses import dataclass
 from importlib import resources
@@ -142,6 +143,16 @@ def _apply_overlay(base: dict[str, Any], overlay: dict[str, Any], path: Path) ->
     return out
 
 
+def _optional_float(value: Any, field: str) -> float | None:
+    """``value`` as a non-negative float, or ``None`` when absent."""
+    if value is None:
+        return None
+    number = float(value)
+    if math.isnan(number) or number < 0:
+        raise ValueError(f"{field} must be a non-negative number, not {value!r}")
+    return number
+
+
 def _provider(name: str, body: dict[str, Any]) -> ProviderInfo:
     try:
         kind = body["kind"]
@@ -161,14 +172,12 @@ def _provider(name: str, body: dict[str, Any]) -> ProviderInfo:
                     tier=m.get("tier") if m.get("tier") in _TIERS else None,
                     tools=bool(m.get("tools", True)),
                     thinking=bool(m.get("thinking", False)),
-                    size_gb=float(m["size_gb"]) if m.get("size_gb") is not None else None,
+                    size_gb=_optional_float(m.get("size_gb"), "size_gb"),
                     sampling=bool(m.get("sampling", True)),
                     forced_tools=bool(m.get("forced_tools", True)),
                     effort=str(m["effort"]) if m.get("effort") is not None else None,
-                    price_in_per_mtok=float(m["price_in_per_mtok"]) if m.get("price_in_per_mtok") is not None else None,
-                    price_out_per_mtok=(
-                        float(m["price_out_per_mtok"]) if m.get("price_out_per_mtok") is not None else None
-                    ),
+                    price_in_per_mtok=_optional_float(m.get("price_in_per_mtok"), "price_in_per_mtok"),
+                    price_out_per_mtok=_optional_float(m.get("price_out_per_mtok"), "price_out_per_mtok"),
                 )
                 for m in body.get("models", [])
             ),
