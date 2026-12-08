@@ -52,6 +52,7 @@ def register(app: typer.Typer) -> None:
             *_check_spec_versions(),
             _check_leavenworth_loads(),
             _check_auto_approve_env(),
+            *_check_ai_readiness(),
         ]
         render_table(checks, json_out=json_out, title="netstead doctor")
         if any(not c["ok"] for c in checks):
@@ -162,3 +163,49 @@ def _check_auto_approve_env() -> dict[str, object]:
         "ok": True,  # informational only
         "detail": f"set to {value!r}" if value is not None else "unset (interactive consent required)",
     }
+
+
+def _check_ai_readiness() -> list[dict[str, object]]:
+    """Report (never fail) whether the natural-language features can run: Ollama, a model, a key, a keyring.
+
+    Uses the setup probe, which only looks at this machine (the local Ollama's model list).
+    """
+    names = ("ai_ollama_installed", "ai_ollama_running", "ai_model_present", "ai_key_configured", "ai_keyring")
+    try:
+        from netstead.config import load_settings
+        from netstead.llm import build_registry
+        from netstead.setup.probe import probe
+        from netstead.setup.recommend import recommend
+
+        settings = load_settings().settings
+        registry = build_registry(settings)
+        found = probe(settings, registry)
+        rec = recommend(found, registry.catalog)
+        provider = settings.select.provider
+        info = registry.catalog[provider] if provider in registry.catalog.names() else None
+        if info is not None and info.kind == "remote":
+            has_key = registry.secrets.status(registry.slot(provider))["configured"]
+            key_detail = f"{info.label} key {'set' if has_key else 'not set; run: netstead llm set-key ' + provider}"
+        else:
+            key_detail = f"not needed (select.provider is {provider})"
+    except Exception as exc:  # report, never fail: AI readiness is optional
+        detail = f"could not check ({exc.__class__.__name__}: {exc})"
+        return [{"name": n, "ok": True, "detail": detail} for n in names]
+
+    ollama = found.ollama
+    want = rec.intent.id if rec.intent else None
+    if not ollama.running:
+        model_detail = "unknown (Ollama is not running)"
+    elif want is None:
+        model_detail = f"{len(ollama.models)} installed; no model is recommended for this machine"
+    else:
+        have = want in ollama.models or f"{want}:latest" in ollama.models
+        model_detail = f"{want} installed" if have else f"{want} not installed; run: netstead llm pull {want}"
+    details = (
+        "installed" if ollama.installed else "not installed (optional; https://ollama.com/download)",
+        f"running, {len(ollama.models)} model(s)" if ollama.running else f"not running ({ollama.error or 'no answer'})",
+        model_detail,
+        key_detail,
+        "available" if found.keyring else "not available; use environment variables for API keys",
+    )
+    return [{"name": n, "ok": True, "detail": d} for n, d in zip(names, details, strict=True)]

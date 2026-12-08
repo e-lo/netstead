@@ -33,6 +33,7 @@ from .commands import (
     scope,
     select,
     server,
+    setup,
     spec,
     validate,
     viz,
@@ -75,6 +76,7 @@ def _build_netstead_app() -> typer.Typer:
     build.register(netstead_app)
     select.register(netstead_app)
     llm.register(netstead_app)
+    setup.register(netstead_app)
     viz.register(netstead_app)
     workbench.register(netstead_app)
     return netstead_app

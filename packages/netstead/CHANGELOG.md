@@ -8,6 +8,9 @@ This file is for the **netstead** package only. The underlying generic engine `c
 
 ### Added
 
+- **`netstead setup` and doctor's AI readiness.** `netstead setup` is the terminal first-run wizard (machine probe,
+  model recommendation, four settings questions saving only what changed, `--it-note`, `--budget-note`, `--json`);
+  `netstead doctor` gains five `ai_*` rows that report Ollama, model, key and keyring status and never fail.
 - **`/api/setup` Workbench routes.** Machine probe with model recommendation, onboarding state (saved only on a
   loopback bind), and the IT and budget notes the setup wizard shows.
 - **`llm.allow_remote` turns cloud providers off, enforced.** When false, the registry refuses to build any provider
