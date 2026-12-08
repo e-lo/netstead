@@ -37,6 +37,15 @@ def machine(ram: float | None, vram: float | None = None, gpu: str | None = None
         (64, None, "qwen3:14b", "qwen3:32b"),
         (16, 24, "qwen3:14b", "qwen3:32b"),
         (None, None, None, None),
+        (11, None, None, None),
+        (12, None, "qwen3:4b", None),
+        (23, None, "qwen3:4b", None),
+        (24, None, "qwen3:14b", None),
+        (47, None, "qwen3:14b", None),
+        (48, None, "qwen3:14b", "qwen3:32b"),
+        (8, 11, None, None),
+        (8, 12, "qwen3:14b", None),
+        (8, 24, "qwen3:14b", "qwen3:32b"),
     ],
 )
 def test_recommendation_table(ram: float | None, vram: float | None, intent: str | None, plan: str | None) -> None:
@@ -66,3 +75,11 @@ def test_missing_catalog_model_is_skipped() -> None:
     big = recommend(machine(64), catalog)
     assert big.intent is not None and big.intent.id == "qwen3:4b"
     assert big.plan is not None and big.plan.id == "qwen3:32b"
+
+
+def test_catalog_without_ollama_recommends_nothing() -> None:
+    full = load_catalog()
+    catalog = Catalog(providers={k: v for k, v in full.providers.items() if k != "ollama"})
+    rec = recommend(machine(64), catalog)
+    assert (rec.intent, rec.plan) == (None, None)
+    assert "Ollama" in rec.reason

@@ -10,12 +10,13 @@ from netstead.setup.probe import Probe
 
 __all__ = ["TIERS", "Recommendation", "recommend"]
 
-#: (min RAM GB, min VRAM GB, intent model id, plan model id), largest first. A machine meets a tier
-#: when its RAM or its discrete-GPU VRAM reaches the minimum; the first tier met wins.
-TIERS: tuple[tuple[float, float, str | None, str | None], ...] = (
-    (64, 24, "qwen3:14b", "qwen3:32b"),
-    (32, 12, "qwen3:14b", None),
-    (16, 8, "qwen3:4b", None),
+#: (min RAM GB, min VRAM GB or None, intent model id, plan model id), largest first. A machine meets a
+#: tier when its RAM or its discrete-GPU VRAM reaches the minimum (``None``: no GPU path); the first
+#: tier met wins.
+TIERS: tuple[tuple[float, float | None, str | None, str | None], ...] = (
+    (48, 24, "qwen3:14b", "qwen3:32b"),
+    (24, 12, "qwen3:14b", None),
+    (12, None, "qwen3:4b", None),
 )
 
 _PROVIDER = "ollama"
@@ -37,13 +38,20 @@ def recommend(probe: Probe, catalog: Catalog) -> Recommendation:
     # Apple unified memory is the same pool as RAM: count it once, as RAM.
     vram = None if probe.gpu == "apple" else probe.gpu_vram_gb
     start = next(
-        (i for i, (ram, gpu_ram, _, _) in enumerate(TIERS) if probe.ram_gb >= ram or (vram or 0) >= gpu_ram),
+        (
+            i
+            for i, (ram, gpu_ram, _, _) in enumerate(TIERS)
+            if probe.ram_gb >= ram or (gpu_ram is not None and vram is not None and vram >= gpu_ram)
+        ),
         None,
     )
     if start is None:
         return Recommendation(None, None, f"{probe.ram_gb:g} GB of memory is too little for a useful local model.")
+    if _PROVIDER not in catalog.providers:
+        return Recommendation(None, None, "The model catalog has no local (Ollama) provider, so no model is suggested.")
     intent = _first_in_catalog(catalog, (t[2] for t in TIERS[start:]))
     plan = _first_in_catalog(catalog, (t[3] for t in TIERS[start:]))
+    # RAM is named when it alone reaches the tier; otherwise the GPU must have decided it.
     if probe.ram_gb >= TIERS[start][0]:
         reason = f"{probe.ram_gb:g} GB of memory fits these models."
     else:
