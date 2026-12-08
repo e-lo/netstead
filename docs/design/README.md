@@ -91,6 +91,10 @@ architecture.md and this index in the same PR.
 
 Records on a branch go here, then move to the tables above when they merge.
 
+| Record | Kind | Date | Status | Notes |
+|---|---|---|---|---|
+| [First-run setup and tours](2026-12-08-first-run-onboarding-design.md) | design | 12-08 | accepted | setup wizard (AI, settings), IT and budget notes, click tour now; chat tour with the chat panel |
+
 | Record | Kind | Branch | Status | Notes |
 |---|---|---|---|---|
 | [Workbench layout, editing states and cards-from-changes](2026-10-26-workbench-layout-and-editing-design.md) | design | `design/workbench-layout-and-editing` | accepted | map-attached Layers & legend card, left rail, right detail panel, Staged edits, change log with selection, card dialog, checks before applying, git-repository card registries |
