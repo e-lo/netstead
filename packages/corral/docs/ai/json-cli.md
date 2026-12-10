@@ -2,14 +2,14 @@
 title: Drive the CLI from an AI agent loop
 audience: users
 kind: howto
-summary: Every netstead command emits one parseable JSON document on stdout — wire it into a tool-call loop with --json and CORRAL_AUTO_APPROVE.
+summary: Every corral command and every netstead data command emits one parseable JSON document on stdout with --json — wire it into a tool-call loop with --json and CORRAL_AUTO_APPROVE.
 ---
 
 # Drive the CLI from an AI agent loop
 
 ## When to use this
 
-You're building an agent loop (Claude Code, a LangChain tool, a one-off shell harness) that needs to call `netstead` and parse the result. You don't want to spin up MCP for a stateless one-shot call.
+You're building an agent loop (Claude Code, a LangChain tool, a one-off shell harness) that needs to call `corral` or `netstead` and parse the result. You don't want to spin up MCP for a stateless one-shot call.
 
 ## Quick example
 
@@ -38,9 +38,9 @@ print(validate("packages/netstead/netstead/fixtures/leavenworth/csv"))
 
 ## Step-by-step
 
-### 1. Every command supports `--json`
+### 1. Every data command supports `--json`
 
-Add `--json` to any `netstead` (or `corral`) CLI command and the output becomes a single machine-readable JSON document on stdout — pipe into `jq`, save to a file, feed to a script or AI agent. Default output is human-readable rich panels:
+Add `--json` to any `corral` command (`validate`, `info`, `convert`) or any `netstead` command that returns data and the output becomes a single machine-readable JSON document on stdout — pipe into `jq`, save to a file, feed to a script or AI agent. Default output is human-readable rich panels:
 
 ```bash
 netstead info     --json <source>
@@ -52,6 +52,8 @@ netstead bench    --json <source>
 ```
 
 `quality` and `scope` need the `netstead[graph]` extra (scipy); `clean` needs `netstead[clean]`.
+
+The long-running servers (`netstead app`, `netstead server run`, `netstead mcp serve`) have no `--json`.
 
 The `--json` contract: exactly one parseable JSON document on stdout, no log prefix, no progress bars, no trailing whitespace. `json.loads(proc.stdout)` always works on a successful run.
 
@@ -91,7 +93,7 @@ The JSON shapes are stable inside a major version. Three types your loop is most
 
 | Type | Shape (abridged) | Returned by |
 |---|---|---|
-| `ValidationReport` | `{header, issues: [{severity, category, code, message, table, column, row, fix_hint, extra}]}` — `header` is a one-line string label; `severity` ∈ `error` / `warning` / `info`; `category` ∈ `schema` / `structural` / `foreign_key` / `sync_state` / `data_quality` | `validate`, `quality` |
+| `ValidationReport` | `{header, issues: [{severity, category, code, message, table, column, row, fix_hint, extra}]}` — `header` is a one-line string label (the HTTP API and MCP tools return the fuller `ValidationReport.to_dict()` shape instead, with `summary` counts); `severity` ∈ `error` / `warning` / `info`; `category` ∈ `schema` / `structural` / `foreign_key` / `sync_state` / `data_quality` | `validate`, `quality` |
 | `EditResult` | `{edit: {op, table, payload}, diff, rollback_data, applied_at, session_id}` | `clean`, edit ops |
 | Command summary | per-command `{source, ...}` dict, documented in API ref | `info`, `bench`, `scope` |
 

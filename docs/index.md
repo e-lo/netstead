@@ -29,7 +29,7 @@ This repo holds **two Python packages with separate utility and separate audienc
 
     ---
 
-    GMNS-specific toolkit on top of corral. Adds the `Network` class, the vendored GMNS spec (0.95 / 0.96 / 0.97), network-aware scope operations, the data-quality rule pack, optional editing tools with rollback, building networks from OpenStreetMap or Overture (`netstead build`), natural-language selection, a browser Workbench (`netstead app`) with linked map and tables, and an optional self-hosted HTTP server + MCP server.
+    GMNS-specific toolkit on top of corral. Adds the `Network` class, the vendored GMNS spec (0.95 / 0.96 / 0.97), network-aware scope operations, the data-quality rule pack, optional editing tools with rollback, building networks from OpenStreetMap or Overture (`netstead build`), natural-language selection, a browser Workbench (`netstead app`) with a linked map and tables, validation with fixes, staged editing and replay as Python, and an optional self-hosted HTTP server + MCP server.
 
     Pick netstead if you're working with **transportation networks** — DOT / MPO planning, travel-demand modeling, GTFS ↔ GMNS interop, OSM-derived routing graphs.
 
@@ -59,7 +59,7 @@ Once published these become `pip install netstead` (which brings `corral` with i
 
 * GitHub: [e-lo/netstead](https://github.com/e-lo/netstead) — monorepo holding both packages.
 * License: [Apache-2.0](https://github.com/e-lo/netstead/blob/main/LICENSE).
-* Status: v1.0 in beta. `netstead-v1.0.0` ships when the [Phase 5 acceptance criteria](https://github.com/e-lo/netstead/issues?q=label%3Ablocks-ga) are green.
+* Status: v1.0 beta (`1.0.0b2`), installed from GitHub. An alpha release (the first PyPI publish under these names) comes next; see the [beta program](https://github.com/e-lo/netstead/blob/main/BETA.md) and the [status and roadmap](https://e-lo.github.io/netstead/netstead/roadmap/) page.
 
 ## Contributing
 

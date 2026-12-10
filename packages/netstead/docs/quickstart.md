@@ -88,11 +88,17 @@ In a Jupyter notebook, evaluating `net` on its own renders an HTML summary card 
 
 ### 3. Validate against the spec
 
-Validation runs four passes in a single call: **structural** (required tables and files), **schema** (per-field types and constraints), **foreign-key** (cross-table integrity), and **sync-state** (have any FKs gone stale since a previous edit?). The Leavenworth fixture has no ERRORs, but it is not spotless: expect 16 INFO findings (`structural.missing_optional_resource`, one per optional GMNS table the fixture doesn't ship) and 1 WARNING (`fk.unverifiable`: `node.zone_id` can't be checked because there is no `zone` table). That WARNING is why `report.is_clean` is `False` — `is_clean` means no ERRORs *and* no WARNINGs.
+Validation runs four passes in a single call: **structural** (required tables and files), **schema** (per-field types and constraints), **foreign-key** (cross-table integrity), and **sync-state** (have any FKs gone stale since a previous edit?). The Leavenworth fixture has no ERRORs and no WARNINGs; expect 16 INFO findings (`structural.missing_optional_resource`, one per optional GMNS table the fixture doesn't ship). INFO doesn't count against it, so `report.is_clean` is `True` — `is_clean` means no ERRORs *and* no WARNINGs.
 
 ```python
 report = net.validate()
-print(f"issues: {len(report.issues)} ({report.spec_version})")
+print(f"issues: {len(report.issues)}, clean: {report.is_clean}")
+```
+
+Expected:
+
+```text
+issues: 16, clean: True
 ```
 
 In a notebook, `report` on its own renders an HTML card grouped by severity.
@@ -127,7 +133,7 @@ scoped = from_node(net, 1, network_buffer="200m").apply()
 print(f"scoped: {scoped.links.count()} links, {scoped.nodes.count()} nodes")
 ```
 
-That's a 200-metre Dijkstra-bounded buffer around node 1. Expected:
+That's a 200-meter Dijkstra-bounded buffer around node 1. Expected:
 
 ```text
 scoped: 8 links, 5 nodes

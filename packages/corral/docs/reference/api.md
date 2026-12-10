@@ -10,7 +10,7 @@ stability: stable
 
 ## Summary
 
-Auto-generated from package docstrings via [mkdocstrings](https://mkdocstrings.github.io/). Every public symbol gets a stable anchor (`#<dotted.qualname>`) that matches the entries in [`ai/api-index.json`](../ai/index.md). The surface below covers the I/O front door (`corral.read`, `Package`), the lazy `Table`, the spatial scope constructors, the single DuckDB engine, reports, editing, the quality framework, the cost model, and the HTTP / MCP primitives.
+Auto-generated from package docstrings via [mkdocstrings](https://mkdocstrings.github.io/). Every public symbol gets a stable anchor (`#<dotted.qualname>`) that matches the entries in [`ai/api-index.json`](../ai/index.md). The surface below covers the I/O front door (`corral.read`, `Package`), the lazy `Table`, the spatial scope and row-filter helpers, the format-adapter registry and credentials cascade, the spec loader, the single DuckDB engine, reports, editing, the quality framework, the cost model, and the HTTP / MCP primitives.
 
 For task-oriented recipes see the [cookbook](../cookbook/index.md). For design rationale see [architecture](../architecture.md).
 
@@ -26,6 +26,10 @@ For task-oriented recipes see the [cookbook](../cookbook/index.md). For design r
         - validate
         - scope
         - write
+        - batch
+        - invalidate
+        - add_table
+        - remove_table
         - safe_count
         - tables
       show_root_heading: true
@@ -53,6 +57,40 @@ Generic bbox / polygon / buffer scopes over any `Table` with a WKT or WKB geomet
 
 ::: corral.dataset.view.from_geometry_buffer
 
+## Row filters
+
+`filter_rows` applies a small `[{"col", "op", "val"}, ...]` spec (AND-combined, validated, not SQL) to a `Table` and pushes it down to DuckDB. It is the predicate layer behind the Workbench data-table filters; use `Table.filter` with an ibis expression for anything richer.
+
+::: corral.dataset.filter.filter_rows
+
+## Formats and credentials
+
+Format adapters are registered by name, extension and URL scheme; `Package.from_source` and `Package.write` dispatch through this registry. Register your own `FormatAdapter` to add a format (registration refuses collisions unless `replace=True`).
+
+::: corral.io.FormatAdapter
+
+::: corral.io.register_adapter
+
+::: corral.io.get_adapter
+
+::: corral.io.list_adapters
+
+::: corral.io.credentials.resolve_credentials
+
+::: corral.io.credentials.credential_source
+
+## Spec
+
+Pydantic v2 models for the Frictionless Data Package format, and the loader that resolves schema references and shared categories.
+
+::: corral.spec.load_package
+
+::: corral.spec.load_schema
+
+::: corral.spec.DataPackage
+    options:
+      members: false
+
 ## Engines
 
 DuckDB (via ibis) is the only compute engine; `Engine` is the Protocol it satisfies. `resolve_engine` accepts `"ibis"` / `"duckdb"` / `None` and rejects anything else — pandas / polars / Arrow are output formats, not engines.
@@ -74,6 +112,10 @@ DuckDB (via ibis) is the only compute engine; `Engine` is the Protocol it satisf
 ::: corral.reports.Severity
 
 ::: corral.reports.Category
+
+::: corral.reports.render_html
+
+::: corral.reports.group_issues
 
 ## Editing
 
@@ -99,6 +141,12 @@ DuckDB (via ibis) is the only compute engine; `Engine` is the Protocol it satisf
 
 ::: corral.quality.run_quality
 
+::: corral.quality.register_rule
+
+::: corral.quality.discover_rules
+
+::: corral.quality.list_rules
+
 ## Operations (cost model + gating)
 
 ::: corral.operations.OperationCost
@@ -113,7 +161,7 @@ DuckDB (via ibis) is the only compute engine; `Engine` is the Protocol it satisf
 
 ## API server primitives
 
-`corral.api` imports FastAPI, but `dbcorral` declares no FastAPI dependency. Install it alongside — `pip install fastapi pydantic-settings` — or install `netstead[server]`, which pins both.
+`corral.api` imports FastAPI, but `dbcorral` declares no FastAPI dependency. Install it alongside — `pip install fastapi uvicorn`, plus `pyyaml` to read YAML settings files — or install `netstead[server]`.
 
 ::: corral.api.build_app
 
@@ -128,6 +176,10 @@ DuckDB (via ibis) is the only compute engine; `Engine` is the Protocol it satisf
 ::: corral.api.ServerSettings
 
 ::: corral.api.AuthSettings
+
+::: corral.api.load_settings
+
+::: corral.api.generate_dev_token
 
 ::: corral.api.ExtraRouterFactory
 

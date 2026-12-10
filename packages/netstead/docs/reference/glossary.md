@@ -45,13 +45,15 @@ Two sections: **GMNS domain** terms come from the spec itself and apply to any G
 
 ## Project conventions
 
+**allow_remote** — the `llm.allow_remote` setting. When `false`, netstead never builds, probes or calls a language-model provider whose endpoint is off this machine (a local Ollama or a gateway on `localhost` still works); the Workbench marks such providers unusable. `netstead setup` asks about it on first run. See [Settings](settings.md).
+
 **ApprovalRequired** — exception raised when a gated operation's cost estimate exceeds the approval threshold (default 180 seconds) and the caller has not set `approve=True`. See the cost-model section of [Architecture](https://e-lo.github.io/netstead/corral/architecture/#65-pooled-operations-cost-model).
 
 **Auto-build threshold** — the network size (in nodes) above which a `netstead.scope` op logs an INFO message when it has to build the scipy graph index on first call (the build happens either way; the threshold only controls the log). Default 50,000 nodes. Configurable via the `NETSTEAD_AUTO_INDEX_THRESHOLD` environment variable. Pre-build explicitly with `net.build_indexes(graph=True)` to control timing.
 
 **CORRAL_AUTO_APPROVE** — environment variable (`CORRAL_AUTO_APPROVE=1`) that bypasses the cost-model approval prompt for gated operations. Equivalent to CLI `--yes` or programmatic `approve=True`. Intended for batch / CI use.
 
-**EditResult** — the value returned by every `netstead.clean` op. Carries the diff per affected table, the log entry for the operation, and a `_repr_html_` visual summary for notebook rendering. Integrated with `corral.editing.Session` for rollback.
+**EditResult** — the value returned by every `netstead.clean` op (`merge_close_nodes` returns two, one per table it edits). Carries the `Edit` it applied, a `Diff` (rows added / removed / changed plus capped before/after samples), the opaque `rollback_data` the session uses to undo it, `applied_at` and `session_id`, and a `_repr_html_` visual summary for notebook rendering. Integrated with `corral.editing.Session` for rollback.
 
 **Engine** — the compute backend. corral has one: `IbisEngine` (lazy expressions over DuckDB). pandas / polars / pyarrow are I/O *formats* (`.to_pandas()` / `.to_polars()`), not compute engines. See `corral.engines`.
 
@@ -59,11 +61,11 @@ Two sections: **GMNS domain** terms come from the spec itself and apply to any G
 
 **Lazy expression** — a `Table.expr` that has not been materialized. Operations on a lazy expression return a new lazy expression. Materialization happens explicitly via `.to_pandas()`, `.to_polars()`, `.collect()`, `.head()`, or `.count()`.
 
-**MCP (Model Context Protocol)** — the open protocol Claude and other AI agents use to discover and call tools. Netstead ships an MCP server via `pip install 'netstead[mcp,graph]'`; start it with `netstead mcp serve`. Tools exposed: `describe_package`, `validate_package`, `list_tables`, `describe_network`, `quality_check`, `connected_components`, `scope_from_nodes` — all stateless, each taking a `source`. See the [MCP tools reference](../ai/mcp-tools.md) and [Architecture §6.9](https://e-lo.github.io/netstead/corral/architecture/#69-ai-accessibility).
+**MCP (Model Context Protocol)** — the open protocol Claude and other AI agents use to discover and call tools. Netstead ships an MCP server in the `[mcp]` extra (add `[graph]` for the connectivity and quality tools); start it with `netstead mcp serve`. Tools exposed: `describe_package`, `validate_package`, `list_tables`, `describe_network`, `quality_check`, `connected_components`, `scope_from_nodes` — all stateless, each taking a `source`. See the [MCP tools reference](../ai/mcp-tools.md) and [Architecture §6.9](https://e-lo.github.io/netstead/corral/architecture/#69-ai-accessibility).
 
 **Network buffer** — a Dijkstra-bounded expansion in **graph distance** (using `link.length`). Used by `netstead.scope.from_node(id, network_buffer="200m")`. Distinct from spatial buffer.
 
-**OutOfSyncWarning** — warning raised before `write()` or `validate(strict=True)` when any tracked foreign-key's source or target table hash has changed since the last validation. Indicates the in-memory FK graph may no longer match the data. Promote to an error with `strict=True`.
+**OutOfSyncWarning** — warning `write()` emits when a table is stale: marked dirty with `net.invalidate(...)`, edited inside a `Session` that has not committed yet, or holding a foreign key whose source or target changed since the last validation. A cleanly committed `Session` makes its edits the new baseline, so writing after it is quiet. Promote to `OutOfSyncError` with `write(..., strict_sync=True)`. (Validation reports the same staleness as `sync.fk_stale`, an ERROR under `validate(strict=True)`.)
 
 **Scope** — a `NetworkScope` is a (node_ids, link_ids) pair that, when applied via `.apply()`, returns a filtered `Network` with every other table pre-filtered by FK chain. Scopes are composable and chainable: `net.scope.from_nodes([1,2,3]).buffer_network("0.5mi").buffer_spatial(30)`. See [Architecture §6.2](https://e-lo.github.io/netstead/corral/architecture/#62-memory-efficient-scoping).
 
@@ -71,7 +73,7 @@ Two sections: **GMNS domain** terms come from the spec itself and apply to any G
 
 **Severity / Category / Issue** — see the [corral API reference](https://e-lo.github.io/netstead/corral/reference/api/). `Severity` is one of `ERROR`, `WARNING`, `INFO` (serialized lower-case). `Category` discriminates rule families: `SCHEMA`, `STRUCTURAL`, `FOREIGN_KEY`, `SYNC_STATE`, `DATA_QUALITY` — a quality finding carries `DATA_QUALITY` plus one of the three severities. `Issue` is the per-finding record carried in a `ValidationReport`.
 
-**Skill (Claude Code Skill)** — a packaged set of instructions and prompts a Claude Code agent can load on demand. Netstead ships six (`gmns-author`, `gmns-build`, `gmns-validate`, `gmns-convert`, `gmns-clean`, `corral-validate`) under `skills/` in the repo. Install with `claude code skill add <git-url>#path=skills/<name>`. See [Architecture §6.9](https://e-lo.github.io/netstead/corral/architecture/#69-ai-accessibility).
+**Skill (Claude Code Skill)** — a packaged set of instructions and prompts a Claude Code agent can load on demand. Netstead ships six (`gmns-author`, `gmns-build`, `gmns-validate`, `gmns-convert`, `gmns-clean`, `corral-validate`) under `skills/` in the repo. Install one by copying its directory into a project's `.claude/skills/` (or `~/.claude/skills/` for every project), e.g. `cp -r skills/gmns-validate .claude/skills/`. See [Architecture §6.9](https://e-lo.github.io/netstead/corral/architecture/#69-ai-accessibility).
 
 **Spatial buffer** — a shapely-bounded expansion in **CRS units** (degrees for WGS84, meters for projected CRSs). Used by `netstead.scope.from_link(id, spatial_buffer_m=...)` and the `buffer_spatial()` chain method. Distinct from network buffer.
 

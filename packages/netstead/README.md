@@ -13,7 +13,7 @@ Python toolkit for the [General Modeling Network Specification (GMNS)](https://g
 - **Network-aware scoping** — bbox, polygon, BFS / shortest-path subgraph, network-distance buffer, spatial buffer from any link/point/node.
 - **Build from open data** (`netstead[osm]` / `netstead[overture]`) — `netstead build --source osm|overture` turns a place, bbox, or point + buffer into a validated GMNS network.
 - **Editing** (`netstead[clean]`) — simplify geometry, merge close nodes, remove orphans, recompute lengths, with atomic rollback + audit log.
-- **Browser Workbench** (`netstead app`, `netstead[server]`) — linked map and tables, validation with proposed fixes, selection verification, a natural-language assistant; extensible with pip-installable plugins.
+- **Browser Workbench** (`netstead app`, `netstead[server]`) — linked map and tables, validation with proposed fixes, staged editing with a Changes pane and undo, selection verification, a natural-language assistant, and every action replayable as Python; a first-run setup (`netstead setup` from a terminal) picks a language model. Extensible with pip-installable plugins, such as the ProjectCard authoring plugin in the monorepo's `plugins/project-cards`.
 - **Natural-language selection** (`netstead[nl]`) — `netstead select` resolves plain-English descriptions to link / node ids via Anthropic, OpenAI, Gemini, or a local Ollama model.
 - **Self-hostable API server** (`netstead[server]`) — FastAPI + auto-OpenAPI for spinning up your own GMNS data service.
 - **AI accessibility** (`netstead[mcp]`) — `netstead mcp serve` MCP server; Skills in the monorepo `skills/` directory.

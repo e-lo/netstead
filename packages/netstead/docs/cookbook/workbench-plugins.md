@@ -326,7 +326,7 @@ def retag(host: Host, action: Retag) -> list[dict]:
   to delete a node a link still uses; `plan.rows` says what would go.
 - What the spec says about the new values (required, enum, type, foreign keys, duplicate keys) is never
   a refusal: it comes back as a live warning from `host.edit_warnings()`.
-- Every `host.mutate` is a pending edit whose source is your plugin id. Core lists it in its Changes tab
+- Every `host.mutate` is a pending edit whose source is your plugin id. Core lists it in its Changes pane
   with that id and never undoes it.
 - Undo is strict last-in, first-out across sources. `host.undo()` reverts your newest change only when it
   is the network's newest change; core's Undo and `host.undo` each refuse the other's change, naming who
@@ -353,7 +353,7 @@ gone = [seq for seq in my_edits if seq <= pending.issued and seq not in mine]
   Action spent it, and not after the network is closed and opened again under the same id (numbering goes on).
   So an edit a rollback took away never comes back under the same id. (The handle still changes when a network is
   reopened; checking it too costs nothing.)
-- Because rolled-back edits keep their seqs, the seqs in the Changes tab can have gaps.
+- Because rolled-back edits keep their seqs, the seqs in the Changes pane can have gaps.
 - `issued` is the newest seq handed out when the edits were read. An edit you hold with a seq above it was made
   after the read, so the read says nothing about it: don't drop it. This matters when you read outside an Action
   handler (a route), where an Action can land between your read and what you do with it.
@@ -452,12 +452,12 @@ The hello example's `main.js`, annotated:
 export function activate(wb) {
   let greeted = 0;
 
-  // A dock panel in the Inspect workspace. render(el) runs the first time the panel shows.
+  // A dock panel (an icon on the left rail) in the Inspect workspace. render(el) runs the first time it shows.
   const panel = wb.registerPanel({
     workspace: "inspect",
     id: "hello.panel",                 // every id starts with "<plugin id>."
     title: "Hello",
-    order: 50,                         // after core's Details (0)
+    order: 50,                         // plugin panels sit below core's (Find … Assistant), sorted by order
     badge: () => greeted || null,      // a count on the tab; {dirty: true, title: "…"} for unsaved work
     render(el) {
       el.innerHTML =
@@ -514,15 +514,16 @@ export function activate(wb) {
 | `wb.store.get()`, `wb.store.subscribe(keys, fn)` | The server state (`/api/state`), and a listener that fires when any of `keys` changes. Keys may be dotted (`"plugins.hello"`). `get()` and the listener's argument are a frozen copy: changing it throws (changes go through Actions). Returns an unsubscribe function. |
 | `wb.selection.get()`, `wb.selection.subscribe(fn)` | The active network's shared selection (or `null`), as a frozen copy, and a listener for its changes. Returns an unsubscribe function. |
 | `wb.registerWorkspace({id, title, layout?, badge?, order?})` | A workspace tab. `layout: {view: "map" \| "split" \| "table"}` is its first-visit view; after that it opens in the view the user left it in. Returns an unregister function. |
-| `wb.registerPanel({workspace, id, title, render?, badge?, onShow?, order?})` | A dock panel. `workspace` is an id, a list, or `"*"` (every workspace). `render(el)` runs once, the first time it shows; `onShow()` each time it is shown. Returns `{refreshBadge(), dispose()}`. |
+| `wb.registerPanel({workspace, id, title, icon?, render?, badge?, onShow?, order?})` | A dock panel: an icon on the left rail that opens `render`'s pane in the drawer. `icon` names one of core's icons (`wb.icon`); without one the rail shows the title's first letter. The title is the icon's tooltip. Plugin panels sit below a divider, after core's. `workspace` is an id, a list, or `"*"` (every workspace). `render(el)` runs once, the first time it shows; `onShow()` each time it is shown. Returns `{refreshBadge(), dispose()}`. |
 | `wb.registerCommand({id, title, run, contexts?, when?, group?, order?})` | A command. `contexts` defaults to `["palette"]` (see [Commands](#commands)). Returns an unregister function. |
-| `wb.registerLayer(component, id, factory, {order?, title?})` | A map layer (see [Map layers](#map-layers)). Returns an unregister function. |
+| `wb.registerLayer(component, id, factory, {order?, title?, description?})` | A map layer (see [Map layers](#map-layers)). Returns an unregister function. |
 | `wb.schemaForm(el, schema, value, {onChange?, omit?})` | Renders a form for a JSON Schema into `el` (see [Forms](#forms)). Returns `{value(), errors(), set(value), focus()}`. |
 | `wb.actionSchema(type)`, `wb.hasAction(type)` | An Action's JSON Schema (or `null`), and whether it is registered: for soft dependencies on another plugin, as `host.has_action` is in Python. Read from `GET /api/actions` before activation. |
 | `wb.on(event, fn)` | Your own `host.publish(event, payload)` events (`"greeted"`), another plugin's (`"catalog.added"`), or core's (`"core.history"`, `"core.job"`; `"core.table_row"` `{plugin, table, id}` when a row of a plugin table is clicked, `"core.table_changed"` `{plugin, tables}` when a plugin's tables were rebuilt). They arrive over the page's one event stream: never open your own `EventSource`. Returns an unsubscribe function. |
 | `wb.showPanel(id)` | Shows a panel, switching workspace when the current one doesn't have it. |
 | `wb.showTable(name)` | Shows a table in the table pane (one you registered with `host.register_table`), opening the pane beside the map when only the map shows. Resolves once its rows show; rejects when no network is open or there is no such table. API 1.8. |
 | `wb.toast(message)` | A short notice, prefixed with your plugin id. |
+| `wb.icon(name)` | Core's inline SVG icon `name` (Lucide style) as markup, for your own icon buttons (`class="iconbtn"` with a `data-tip` tooltip); `""` for a name core doesn't have. |
 | `wb.highlight({links, zoom?})` | Replaces the page's highlighted links (the highlight tool's cyan links, listed in the Find panel) with `links`; `wb.highlight()` clears them. They survive the next network switch once (a preview the plugin is opening). `zoom: true` also fits the map to them, now and when that network opens (API 1.10). Nodes are not highlighted by core yet (`nodes` is accepted and ignored). |
 | `wb.showDetails({id, title, render, onClose?})` | Shows your view in the right-hand **Details** panel, titled `title`: `render(el)` draws it into an empty element and may return a cleanup function. The panel shows one thing at a time: your view replaces a focused record (or another view), and focusing a record (a map click, a table row) replaces your view. The panel's **×** and Escape close it. `onClose()` runs when the user closes it or something replaces it; the cleanup runs whenever it goes. Calling it again with the same `id` redraws the view (a new title, say) without `onClose`. Present only where the host has the panel: feature-test `typeof wb.showDetails === "function"`. API 1.10. |
 | `wb.registerCardMaker(fn)` | Makes the Changes pane's **Make a card…** yours: `fn({net_id, seqs})` gets the ticked changes (oldest first) when the user clicks it. Core enables the button only while a maker is registered (the newest wins); without one it is disabled with "needs the project-cards plugin". Returns the disposer. Present only where the host has it: feature-test `typeof wb.registerCardMaker === "function"`. API 1.11. |
@@ -556,10 +557,10 @@ Where each context shows:
 
 | `contexts` entry | Where |
 |---|---|
-| `"palette"` | The command palette (**Ctrl+K**, **⌘K** on a Mac, or **Commands…** in the header). |
+| `"palette"` | The command palette (**Ctrl+K**, **⌘K** on a Mac, or the `>_` **Commands** icon in the header). |
 | `"feature"` | Right-click on a link or node on the map. |
 | `"row"` | Right-click on a table row. |
-| `"selection"` | **Selection actions ▾** in the **Selection** panel, a "Selection (n links)" section in the map and row menus, and in the palette. |
+| `"selection"` | **Selection actions ▾** in the **Find** pane, a "Selection (n links)" section in the map and row menus, and in the palette. |
 
 The palette is also the keyboard way to a context menu: with a record focused it lists that record's
 feature and row commands under "For ‹table› ‹id›", and the selection's under "Selection (n links)".
@@ -573,9 +574,11 @@ button, so a plugin that ships no JavaScript is still usable.
 
 ### Badges
 
-`badge(ctx)` returns a count, a string, or `{text, dirty, title}`, or nothing for no badge. It is
-re-evaluated on every server-state change, and when you call `panel.refreshBadge()`. `dirty: true`
-shows a dot on the panel's tab and on its workspace tab, so unsaved work is visible from anywhere.
+`badge(ctx)` returns a count, a string, or `{text, dirty, tone, quiet, title}`, or nothing for no badge. It is
+re-evaluated on every server-state change, and when you call `panel.refreshBadge()`. The badge is one pill at the
+corner of the panel's rail icon. `dirty: true` colors it orange (a dot when there is no `text`), and marks the
+workspace tab too, so unsaved work is visible from anywhere. `tone` (`"error"` or `"warn"`) colors the pill red or
+orange; `quiet: true` shows no pill and only adds `title` to the icon's tooltip ("clean", "not run yet").
 
 ### Map layers
 
@@ -599,8 +602,8 @@ wb.registerLayer("roadway", "hello.pins", ctx =>
 - Core's layers, bottom to top: `base` 100, `selection` 200, `related` 300, `highlighted` 400,
   `focus` 500, `marker` 600. A plugin layer defaults to 350: above related records, under the user's
   highlights, focus and marker.
-- A `title` lists the layer under the **View** tab, with a show/hide switch (per browser
-  tab, not recorded).
+- A `title` lists the layer under **Overlays** in the map's **Layers & legend** card, with an eye that shows or hides
+  it (per browser tab, not recorded); a `description` becomes the info tooltip beside it.
 - `"transit"` is accepted as a component and not drawn yet.
 
 ### Forms
@@ -714,7 +717,7 @@ A minor bump only adds to the API and a major bump breaks it.
 |---|---|
 | `1.0` | The Python plugin core: Actions, `Host`, settings, state, routes, static files. |
 | `1.1` | The browser API: `activate(wb)` and the `wb` object (workspaces, dock panels, commands, map layers, `schemaForm`), and `GET /api/actions`. A plugin with a front end should pass `requires_api="1.1"` (or `HOST_API`); a `1.0` plugin still runs. |
-| `1.2` | Editing: `host.undo`, `host.edit_warnings` and `host.plan_update` / `plan_delete` / `plan_add` (with `EditPlan` and `EditRefused` exported from `netstead.workbench.plugins`), and `host.mutate(..., expected_version=plan.version)`, which refuses a stale plan. Every `host.mutate` becomes a pending edit with the plugin's id as its source, re-checked live (`host.edit_warnings`), and listed in core's Changes tab. `host.selection` adds `anchors_unplaced`. |
+| `1.2` | Editing: `host.undo`, `host.edit_warnings` and `host.plan_update` / `plan_delete` / `plan_add` (with `EditPlan` and `EditRefused` exported from `netstead.workbench.plugins`), and `host.mutate(..., expected_version=plan.version)`, which refuses a stale plan. Every `host.mutate` becomes a pending edit with the plugin's id as its source, re-checked live (`host.edit_warnings`), and listed in core's Changes pane. `host.selection` adds `anchors_unplaced`. |
 | `1.3` | Saved selections: `host.saved_selections()` and `host.saved_selection(name)`. `host.selection`'s anchors carry `anchor`, `confidence`, `pinned` and `candidates`, and the payload carries `stale_pins`. New core Actions a plugin may dispatch: `PinAnchor`, `SaveSelection`, `UseSelection`, `DeleteSelection`, `Filter`, `Style(width_by=…)` and `Navigate(record=…)`. |
 | `1.4` | The assistant: `assistant: ClassVar[bool] = False` on an Action keeps it out of the NL assistant's tools; a plugin's Actions are offered as tools once the plugin is listed in `assistant.plugins`. `GET /api/actions` entries carry `assistant`. |
 | `1.5` | `ActionError` and `NotSupportedYet` are exported from `netstead.workbench.plugins`: a handler raises them to refuse with a message the user sees. |

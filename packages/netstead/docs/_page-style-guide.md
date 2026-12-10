@@ -14,7 +14,7 @@ The site is built for two audiences in parallel:
 * **Humans** scanning a page for the answer in 30 seconds.
 * **AI agents** (LLM-based assistants, MCP clients, Claude Code Skills) parsing the page to extract context for a downstream task.
 
-Optimising for one without the other produces docs that are either pretty-but-opaque (humans win, agents miss it) or comprehensive-but-tedious (agents win, humans bounce). The rules below thread the needle.
+Optimizing for one without the other produces docs that are either pretty-but-opaque (humans win, agents miss it) or comprehensive-but-tedious (agents win, humans bounce). The rules below thread the needle.
 
 ## Where a page lives
 
@@ -98,6 +98,7 @@ Four page kinds. Each has a fixed section order so an agent that learned the tem
 > from netstead import Network
 > from netstead.fixtures import leavenworth
 > net = Network.from_source(leavenworth.csv_dir())
+> print(f"{net.spec_version}: {net.links.count()} links, {net.nodes.count()} nodes")
 > ```
 >
 > Expected:
@@ -208,7 +209,7 @@ We maintain `docs/_abbreviations.md`. Every entry there becomes a hover tooltip 
 
 Then any page that uses "TOD" or "MCP" gets the tooltip for free. Don't define acronyms in-page if they're in the abbreviations file; just write them and let the tooltip do the work.
 
-Adding a new acronym: edit `docs/_abbreviations.md`, alphabetised, one line each.
+Adding a new acronym: edit `docs/_abbreviations.md`, alphabetized, one line each.
 
 ## Definition lists for glossary-style entries
 
@@ -235,13 +236,7 @@ For "install now" / "see full reference" / "explore X" moments on landing pages:
 
 ## Status chips per page
 
-Material renders a colored badge in the page header when frontmatter carries:
-
-```yaml
-status: stable | beta | experimental
-```
-
-Use on public-API reference pages or experimental concept pages. Leave off otherwise.
+Material (and Zensical) can render a colored badge in the page header from a `status:` frontmatter key, but only for statuses declared under `extra.status` in `mkdocs.yml`, and this site declares none yet, so a `status:` key renders nothing today. Mark public-API reference pages with the `stability:` frontmatter key above instead (`stable | beta | experimental`). If you wire up badges, add `extra.status` first and update this section.
 
 ## Footnotes for asides
 

@@ -64,24 +64,13 @@ Run corral's **generic** validation pipeline (structural + schema + foreign-key 
 
 ```json
 {
-  "report_version": 1,
+  "report_version": "1",
   "spec_version": null,
   "source": "<echoed input>",
   "created_at": "2026-10-19T13:12:08.078865",
   "metadata": {},
   "summary": {"error": 0, "warning": 9, "info": 1, "data_quality": 0, "is_clean": false},
   "issues": [
-    {
-      "severity": "info",
-      "category": "structural",
-      "code": "structural.spec_missing",
-      "message": "package source '...': no spec was given and none was found beside the source, so no table was checked against a schema",
-      "table": null,
-      "column": null,
-      "row": null,
-      "fix_hint": "Pass spec= to Package.from_source. Only a datapackage.json inside a source directory is discovered automatically; one inside a zip, next to a single file, or at a remote prefix is not.",
-      "extra": {}
-    },
     {
       "severity": "warning",
       "category": "structural",
@@ -92,12 +81,23 @@ Run corral's **generic** validation pipeline (structural + schema + foreign-key 
       "row": null,
       "fix_hint": "Add geometry to the spec, rename it to match an existing declared resource, or remove it from the source.",
       "extra": {"path": ".../geometry.csv", "format": "csv"}
+    },
+    {
+      "severity": "info",
+      "category": "structural",
+      "code": "structural.spec_missing",
+      "message": "package source '...': no spec was given and none was found beside the source, so no table was checked against a schema",
+      "table": null,
+      "column": null,
+      "row": null,
+      "fix_hint": "Pass spec= to Package.from_source. Only a datapackage.json inside a source directory is discovered automatically; one inside a zip, next to a single file, or at a remote prefix is not.",
+      "extra": {}
     }
   ]
 }
 ```
 
-`severity` is one of `error`, `warning`, `info`; `category` is one of `schema`, `structural`, `foreign_key`, `sync_state`, `data_quality`. `summary.is_clean` is `true` when there are no `error` or `warning` issues; `info` issues do not affect it. The example above shows the `spec_missing` info and the first of the nine warnings.
+`severity` is one of `error`, `warning`, `info`; `category` is one of `schema`, `structural`, `foreign_key`, `sync_state`, `data_quality`. `summary.is_clean` is `true` when there are no `error` or `warning` issues; `info` issues do not affect it. The example above shows the first of the nine warnings and the `spec_missing` info, which follows them.
 
 **Example**
 
@@ -162,7 +162,7 @@ GMNS-aware version of `describe_package`. Loads the source as a `netstead.Networ
 
 ### `quality_check(source)`
 
-Run the GMNS data-quality rule pack (high-speed-residential, disconnected components, lane-count mismatch, duplicate-near-nodes, sharp-angle bends, implausible v/c, missing critical fields). Requires the `[graph]` extra (scipy) on the server side for the connectivity rule.
+Run the GMNS data-quality rule pack at its default thresholds: the nine rules listed in [Customize the data-quality rule pack](../cookbook/customize-quality.md#1-list-the-rules-currently-registered) (high-speed residential, disconnected components, lane-count mismatch, duplicate near nodes, sharp-angle bends, implausible v/c, missing critical fields, non-unique combinations, overlapping links). Requires the `[graph]` extra (scipy) on the server side for the connectivity rule; the overlapping-links rule needs shapely (the `[clean]` extra) and is skipped without it.
 
 **Parameters**
 
@@ -174,7 +174,7 @@ Run the GMNS data-quality rule pack (high-speed-residential, disconnected compon
 
 ```json
 {
-  "report_version": 1,
+  "report_version": "1",
   "spec_version": null,
   "source": null,
   "created_at": "2026-10-19T13:12:08.141843",
@@ -242,9 +242,9 @@ Build a network-aware scope from a list of seed node ids and return the resultin
 |---|---|---|---|
 | `source` | string | — | Path or URL to a GMNS network |
 | `node_ids` | list[int] | — | Seed node ids |
-| `path_between` | bool | `true` | If true, includes all nodes/links on shortest paths between every pair of seeds. If false, the docstring promises the seeds plus their incident links, but today the scope holds only the seed nodes and no links (seeds `[1, 25, 50]` on Leavenworth give 3 nodes, 0 links, although 20 links touch them). |
+| `path_between` | bool | `true` | If true, includes all nodes/links on shortest paths between every pair of seeds. If false, the scope holds the seed nodes and only the links with both ends on a seed; links from a seed to any other node are left out (seeds `[1, 25, 50]` on Leavenworth give 3 nodes, 0 links). The tool's own description says "the seeds + their incident links", which overstates it. |
 
-**Returns** — `dict` (intended; see the known issue). For seeds `[1, 25, 50]` on Leavenworth the scope has 14 nodes and 28 links:
+**Returns** — `dict`. For seeds `[1, 25, 50]` on Leavenworth the scope has 14 nodes and 28 links:
 
 ```json
 {

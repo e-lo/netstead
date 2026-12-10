@@ -2,9 +2,9 @@
 
 ## What this is
 
-A tiny, deliberately-generic Frictionless data package bundled inside the `corral` wheel. Three tables (`author`, `venue`, `book`) with two foreign-key relationships and one WKT geometry column. Total footprint is about 10 KB.
+A tiny, deliberately-generic Frictionless data package bundled inside the `corral` wheel. Three tables (`author`, `venue`, `book`) with two foreign-key relationships and one WKT geometry column. The rows themselves are a few KB; the whole directory is about 1 MB, almost all of it the DuckDB file's fixed overhead.
 
-Used by `corral`'s own doctests so the engine surface (Package / Table / view / FK validator / format adapters) can demonstrate itself without importing any domain package.
+Used by `corral`'s own doctests and docs examples so the engine surface (Package / Table / view / FK validator / format adapters) can demonstrate itself without importing any domain package.
 
 ## Why it exists separate from `netstead.fixtures.leavenworth`
 
@@ -46,7 +46,9 @@ All variants hold the same data so format adapters can round-trip and assert equ
 - `sample.duckdb` — single-file DuckDB database (lets the `DuckdbAdapter` doctests
   exercise `scan` / `read` against a real on-disk file)
 
-Plus `datapackage.json` (the Frictionless manifest) at the fixture root.
+Plus `datapackage.json` (the Frictionless manifest, with the schemas inline) at the fixture root. The `csv/` and `parquet/` directories have no manifest of their own, so pass `spec=sample.DATAPACKAGE` when you load them.
+
+`venue.geometry` is stored as WKT text in all three variants, including the Parquet files. That predates the [geometry encoding ADR](https://github.com/e-lo/netstead/blob/main/docs/design/2026-10-01-geometry-encoding-adr.md); a Parquet directory written by `Package.write` stores geometry as WKB with GeoParquet metadata instead.
 
 ## Use
 
@@ -54,12 +56,15 @@ Plus `datapackage.json` (the Frictionless manifest) at the fixture root.
 from corral.fixtures import sample
 from corral import read
 
+print(sample.summary())           # tables, row counts, FKs and the paths below
 print(sample.csv_dir())           # .../csv/
 print(sample.parquet_dir())       # .../parquet/
-print(sample.DATAPACKAGE)         # .../datapackage.json
+print(sample.duckdb_path())       # .../sample.duckdb
+print(sample.DATAPACKAGE)         # .../datapackage.json (also sample.datapackage_path())
 
-pkg = read(sample.csv_dir())      # returns a corral.Package
+pkg = read(sample.csv_dir(), spec=sample.DATAPACKAGE)   # a corral.Package
 pkg["book"].count()               # -> 10
+pkg.validate().issues             # -> [] (clean)
 ```
 
 ## How to regenerate

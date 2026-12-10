@@ -18,27 +18,33 @@ skill instead.
 ## Workflow
 
 1. **Locate the source.** A corral source is one of:
-   - A directory with `datapackage.json` at its root
-   - A `.zip` containing the same
-   - A `.duckdb` file with a `datapackage` table
-   - A single CSV/Parquet with an inferred schema (`--infer`)
+   - A directory of table files (CSV or Parquet), ideally with a
+     `datapackage.json` at its root
+   - A `.zip` (or `.csv.zip`) of CSVs, with or without a `datapackage.json`
+   - A `.duckdb` file (one table per resource)
+   - A single CSV or Parquet file, or a remote URL (`s3://`, `https://`, ...)
+
+   Without a `datapackage.json` there is no schema to check against: the
+   tables load with inferred types and the report carries one
+   `structural.spec_missing` info plus a `structural.unexpected_resource`
+   warning per table. In Python, pass `spec=` to point at a descriptor
+   elsewhere.
 2. **Run `corral info` first** to confirm corral can read the package
    and see which tables it found. This catches missing files, bad JSON, or
    wrong working directory before the slower validation pass.
 3. **Run `corral validate <source> --json`** and capture stdout. The JSON
-   shape is:
+   shape is one document with a header line and the issue list:
    ```json
    {
-     "source": "...",
-     "ok": false,
-     "summary": {"errors": 3, "warnings": 12, "tables": 5},
+     "header": "validation report: ./my_package",
      "issues": [
-       {"table": "link", "code": "schema.required",
-        "severity": "error", "row": 14, "field": "from_node_id",
-        "message": "..."}
+       {"severity": "error", "category": "schema", "code": "schema.required",
+        "message": "...", "table": "link", "column": "from_node_id", "row": 14,
+        "fix_hint": "...", "extra": {}}
      ]
    }
    ```
+   The command exits non-zero when any `error` fires.
 4. **Group issues by severity.** Always surface `error` first, then
    `warning`, then `info`. Within severity, group by `code` so the user sees
    "23 of these, all the same root cause" rather than a 200-line wall.
@@ -49,13 +55,19 @@ skill instead.
      vs nulls, or commas in numeric fields
    - `schema.enum` → value outside the allowed list; check schema vs source
      vocabulary
+   - `schema.unique` → duplicate values in a unique column or primary key
    - `fk.missing_target` → foreign key points at an id that doesn't exist in
      the parent table; usually a join key drift or stale export
-   - `package.missing_resource` → `datapackage.json` references a file that
-     isn't on disk
-6. **Suggest the next command.** If the user has issues to triage, point them
-   at `corral validate <source> --severity=error --json` to filter, or at
-   `--table=<name>` to scope to one resource.
+   - `fk.unverifiable` → the FK's target table isn't in the package, so it
+     can't be checked
+   - `structural.missing_required_resource` → a table the spec requires is
+     absent
+   - `structural.missing_file` → `datapackage.json` declares a table whose
+     file isn't on disk
+6. **Suggest the next step.** There are no severity or table filter flags;
+   filter the JSON with `jq` (`select(.severity == "error")`,
+   `select(.table == "link")`). Without `--json`, the table folds repeated
+   structural findings into one row; `--all` lists every finding.
 
 ## Example
 
@@ -86,19 +98,24 @@ Interpretation:
   renamed or an upstream filter dropped rows. Don't fix 47 rows by hand —
   re-run the export.
 - 3 `schema.required` is fixable inline; tell the user which rows.
-- 1 `schema.type` is usually a single dirty cell; show the row and field.
+- 1 `schema.type` is usually a single dirty cell; show the row and column.
 
 For Python integration:
 
 ```python
 from corral import Package
+from corral.reports import Severity
 
 pkg = Package.from_source("./my_package")
 report = pkg.validate()  # ValidationReport
-print(report.ok, report.summary)
-for issue in report.errors():
-    print(issue.code, issue.table, issue.row, issue.message)
+print(report.has_errors, report.is_clean, report.to_dict()["summary"])
+for issue in report.issues:
+    if issue.severity is Severity.ERROR:
+        print(issue.code, issue.table, issue.row, issue.message)
 ```
+
+`report.to_dict()["summary"]` holds the counts:
+`{"error": N, "warning": N, "info": N, "data_quality": N, "is_clean": bool}`.
 
 ## Severity guidance
 
@@ -106,7 +123,7 @@ for issue in report.errors():
   pipeline.
 - `warning` — likely-bad data that still parses; surface to the user but
   don't block.
-- `info` — advisory; e.g. "table has 0 rows".
+- `info` — advisory; e.g. "optional resource is not present".
 
 When reporting to the user, never say "the data is valid" if there are
 warnings. Say "0 errors, N warnings — here's what to look at."

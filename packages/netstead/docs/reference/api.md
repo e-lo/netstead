@@ -10,7 +10,7 @@ stability: stable
 
 GMNS-specific surface. For the generic Frictionless data-package primitives (`Package`, `Table`, validation, editing framework, HTTP + MCP factories) see the [corral API reference](https://e-lo.github.io/netstead/corral/reference/api/).
 
-Auto-generated from package docstrings via [mkdocstrings](https://mkdocstrings.github.io/). Stable anchors match the codes in [`ai/api-index.json`](../ai/api-index.json). This page covers the core surface — `Network`, spec, semantics, scope, quality, indexes, graph, clean — plus the builders, selection, map, settings and Workbench entry points; smaller helpers are documented in their modules' docstrings.
+Auto-generated from package docstrings via [mkdocstrings](https://mkdocstrings.github.io/). Stable anchors match the codes in [`ai/api-index.json`](../ai/api-index.json). This page covers the core surface — `Network`, spec, semantics, scope, quality, indexes, graph, clean — plus the builders, selection, language-model providers, map, settings and Workbench entry points; smaller helpers are documented in their modules' docstrings.
 
 ## Network — the GMNS-aware Package
 
@@ -149,6 +149,18 @@ The rule classes:
 ::: netstead.select.StreetIndex
 
 ::: netstead.select.grammar_first
+
+## Language-model providers
+
+The provider layer behind natural-language selection and the Workbench assistant; `netstead llm` and `netstead setup` drive it from the shell. With the `llm.allow_remote` setting off, `ProviderRegistry.provider()` refuses any provider whose endpoint is not on this machine with `netstead.llm.errors.RemoteNotAllowed`.
+
+::: netstead.llm.default_registry
+
+::: netstead.llm.build_registry
+
+::: netstead.llm.ProviderRegistry
+
+::: netstead.llm.LLMError
 
 ## Map
 

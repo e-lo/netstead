@@ -198,7 +198,9 @@ provider = "anthropic"
 
 ### The Settings dialog
 
-The **life-buoy** icon at the right end of the header (tooltip "Help: Netstead documentation") opens this guide in a new tab, and the command palette has **Open the documentation**.
+The **life-buoy** icon near the right end of the header (tooltip "Help") opens the Help menu: **Documentation** (this
+guide, in a new tab), **Run setup again** and **Take the click tour**. The command palette has **Open the
+documentation** too.
 
 The gear icon beside it (tooltip "Settings") opens a form built from the same settings model. Each field
 has a badge showing where its current value comes from: `default`, `user`, `project`, `env` or `session`.
@@ -309,9 +311,10 @@ Focus is a view. Clicking never changes the selection.
   record's issues. Rows with issues carry a mark in the table. A located finding also carries a crosshair
   "zoom to" icon as an explicit affordance.
 - **Findings are grouped by type.** One collapsible row per rule code and severity ("▸ quality.high_speed_residential
-  warning 271"), with the rule's fix hint shown once, ordered errors first, then warnings, then info, largest
+  warning 271"), with the rule's fix hint shown once and a crosshair ("Show all on the map") that highlights the
+  group's links and fits the map to them. Groups are ordered errors first, then warnings, then info, largest
   group first. Open a group to see its findings (50 at a time, with **Show more**), each with its crosshair
-  "zoom to" and **Fix**. Groups are built from every finding, not from one page. For structural findings
+  ("Zoom to") and **Fix**. Groups are built from every finding, not from one page. For structural findings
   (such as the sixteen `structural.missing_optional_resource` lines a partial GMNS package produces) the row
   names the resources instead of a hint.
 - Filter with the **Severity**, **Table** and **Type** menus (each starts with an "All …" choice; Type lists
@@ -585,11 +588,10 @@ independent: the grid's filters only narrow what the table shows.
 
 ## Ask the assistant
 
-- Type a request in the **Find** tab's box and press **Ask** (or Ctrl+Enter / ⌘Enter); Enter alone still selects. The
+- Type a request in the **Find** tab's box and press **Ask AI** (or Ctrl+Enter / ⌘Enter); Enter alone still selects. The
   **Assistant** panel (every workspace, or **Ask the assistant…** in the palette) keeps the conversation, for this
   session only: **Clear** empties it, and it is gone when the Workbench stops.
-- It uses the provider and model chosen next to the Find tab's selection box (hover the model to see its full
-  name when it's truncated). With **Offline (pattern)** it understands a few fixed commands
+- It uses the provider and model chosen with the robot icon in the header (hover the robot to see the full name). With **Offline (pattern)** it understands a few fixed commands
   (`color by lanes`, `width by lanes`, `filter lanes >= 2`, `clear the filter`, `zoom to the selection`,
   `zoom to link 170`, `select <street>`, `save the selection as <name>`, `set lanes to 3 on the selection`).
 - Steps that only change the view or the selection run at once, and each is listed with its `app.do(...)` line.

@@ -11,36 +11,39 @@ Each recipe is one task, one runnable example, one paragraph of why-it-works. Re
 
 For generic Frictionless data-package recipes (S3 reads, format conversion, generic spatial scope), see the [corral cookbook](https://e-lo.github.io/netstead/corral/cookbook/).
 
-## Validation + data quality
+## Validate and fix
 
 * [Run validation and read the report](validate-network.md) — interpret severity / category / code.
 * [Customize the data-quality rule pack](customize-quality.md) — threshold overrides, disable rules, plug in your own.
-* [Triage findings, propose fixes, apply them](fix-findings.md) — propose fixes on individual findings in the viewer, download them as a YAML edit log, replay it in Python.
+* [Triage findings, propose fixes, apply them](fix-findings.md) — propose fixes on individual findings in the HTML report, download them as a YAML edit log, replay it in Python.
 
-## Creating networks
+## Build and scope
 
 * [Build a GMNS network from OpenStreetMap or Overture](build-from-osm.md) — `netstead build --source osm` (needs the `[osm]` extra) or `--source overture` (needs `[overture]`) from a place / bbox / point+buffer.
-
-## Scope + geographic subsetting
-
-* [Build a scope from seed nodes](scope-from-nodes.md) — BFS shortest-path, network buffers, FK pushdown.
+* [Build a scope from seed nodes](scope-from-nodes.md) — shortest paths between seeds, network buffers, FK pushdown.
 
 For bbox / polygon (non-GMNS-specific) spatial scope, see [corral cookbook: spatial scope](https://e-lo.github.io/netstead/corral/cookbook/scope-bbox/).
 
-## Querying + editing linked tables
+## Query and edit
 
 * [Query and update linked tables](query-and-update.md) — join across foreign keys, inspect lazily (no pandas), edit rows Network-Wrangler-style with rollback.
 * [Edit a network with atomic rollback](edit-with-rollback.md) — `Session` lifecycle, dry-run preview, persisted history.
 
-## Surfaces
+## Workbench
 
-* [View a network on a map](view-your-network.md) — render a self-contained Leaflet map of any GMNS network, with or without validation overlays.
 * [Explore networks in the Netstead Workbench](workbench.md) — linked map + tables, validation with fixes, NL selection, replayable actions.
 * [Find links by describing them](find-links.md) — what you can type ("Cedar St between Central Ave and Price Ave", "all residential links"), which requests need a language model, and how fast each is; in the Workbench, `netstead select` or Python.
 * [Write a Workbench plugin](workbench-plugins.md) — add Actions, settings, state, routes and a front end as a separate pip package; the `Host` API, trust model, testing and versioning.
 * [Author ProjectCards in the Workbench](workbench-project-cards.md) — the project cards plugin: select, change, preview and commit network_wrangler ProjectCards.
 * [Run language models locally with Ollama](local-llm-ollama.md) — install Ollama, pull `qwen3:4b`, select in plain English with nothing leaving your machine.
-* [Self-host the HTTP server](serve-http.md) — config file, bearer auth, deploying behind a proxy.
+
+## Maps and reports
+
+* [View a network on a map](view-your-network.md) — render a self-contained Leaflet map of any GMNS network, with or without validation overlays.
+
+## Serve and automate
+
+* [Self-host the HTTP server](serve-http.md) — config file, bearer auth, Podman or Docker, deploying behind a proxy.
 * [Wire the MCP server to Claude Code / Claude Desktop](serve-mcp.md) — stdio transport, tool list, agent prompts.
 * [Run the bundled benchmarks](run-bench.md) — `netstead bench` (load / validate / connectivity timings) and `netstead bench-suite` (create / selection / viz-pack), what to expect on Leavenworth vs regional networks.
 
@@ -60,4 +63,4 @@ A recipe is `kind: howto` per the [Page Style Guide](https://github.com/e-lo/net
 * `Pitfalls` — explicit gotchas.
 * `See also` — one link per related concept, no diffuse paths.
 
-Open a PR with the new recipe + a link from this index. CI runs every column-0 ```python fence in the docs (`packages/netstead/tests/test_documented_python_contract.py`) and fails if it raises; indented accordion / tab blocks and blocks preceded by `<!-- doctest: skip -->` are not executed, and printed output is not compared.
+Open a PR with the new recipe + a link from this index. CI runs every ```python fence in the docs, including ones indented inside an accordion or tab (`packages/netstead/tests/test_documented_python_contract.py`), and fails if it raises. Blocks preceded by `<!-- doctest: skip -->` are not executed. When a block is followed by a line reading `Expected:` and a ```text or ```json fence, the printed output must match it; end a line with `...` for values that vary.

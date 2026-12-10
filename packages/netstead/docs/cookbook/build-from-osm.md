@@ -11,7 +11,7 @@ summary: netstead build turns an area into a validated GMNS node + link network 
 
 You need a GMNS network for a study area and don't have one yet. Point `netstead` at a place name, a bounding box, or a lat/lon + buffer and it fetches the road network — from OpenStreetMap via Overpass (`--source osm`, the default) or from Overture Maps' transportation theme (`--source overture`) — and writes a validated GMNS `node` + `link` package. No `osmnx` or `osm2gmns` required.
 
-Requires the matching optional extra: `pip install 'netstead[osm]'` or `pip install 'netstead[overture]'`.
+Requires the matching optional extra, `[osm]` or `[overture]` (see [Install](../install.md#3-choose-extras)).
 
 ## Quick example
 
@@ -27,9 +27,12 @@ The command prints a summary (`nodes`, `links`, `spec_version`); add `--json` fo
 
 ### 1. Install the extra
 
+netstead is not on PyPI yet, so install from GitHub with the extras you need in the brackets: `osm` for `--source osm` (the default), `overture` for `--source overture`, or both:
+
 ```bash
-pip install 'netstead[osm]'        # --source osm (default)
-pip install 'netstead[overture]'   # --source overture
+pip install \
+  "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+  "netstead[osm,overture] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
 ```
 
 Overture is read as GeoParquet straight through corral's bundled DuckDB, so `[overture]` adds only the mapping-data loader. Geocoding a `--place` string uses Nominatim from the `[osm]` extra, so an Overture build by place name needs both.

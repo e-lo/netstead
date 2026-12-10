@@ -69,7 +69,7 @@ netstead validate <source> --json                # machine-readable
 netstead validate <source> --html report.html    # standalone HTML report
 ```
 
-The human-readable table opens with a severity summary line (`0 errors · 1 warning · 16 info`)
+The human-readable table opens with a severity summary line (`0 errors · 0 warnings · 16 info` on Leavenworth)
 and names the source once. Structural findings that differ only by resource — the sixteen
 `structural.missing_optional_resource` lines above — fold into one row whose table column reads
 `16 tables` and whose message lists the absent resources; `--all` expands them to a row each.
@@ -130,7 +130,7 @@ fk_problems = [i for i in report.issues if i.category is Category.FOREIGN_KEY]
 * `STRUCTURAL` — package-level shape problems (missing required table, missing required file).
 * `FOREIGN_KEY` — cross-table integrity (`link.from_node_id` points at a node that doesn't exist).
 * `SYNC_STATE` — FKs that resolved on disk but were invalidated by an in-memory edit (see [edit-with-rollback](edit-with-rollback.md)).
-* `DATA_QUALITY` — rule-pack findings (high-speed-residential, lane-count-mismatch, etc.). Always WARNING / INFO; see [customize the quality pack](customize-quality.md).
+* `DATA_QUALITY` — rule-pack findings (high-speed-residential, lane-count-mismatch, overlapping links, etc.). WARNING / INFO by default; see [customize the quality pack](customize-quality.md).
 
 ### 5. Common codes you'll see
 
@@ -147,7 +147,7 @@ Stable identifier strings let you script around specific findings without parsin
 | `fk.missing_target` | FOREIGN_KEY | ERROR | FK points at a row that doesn't exist in the parent table. |
 | `fk.null_in_required_fk` | FOREIGN_KEY | ERROR | A required FK column is null on a row. |
 | `fk.unverifiable` | FOREIGN_KEY | WARNING | The FK's target table isn't in the package, so it can't be checked and the source column holds at least one value. An absent or all-null source column raises nothing. |
-| `sync.fk_stale` | SYNC_STATE | ERROR | An edit invalidated an FK and no `recompute` ran. |
+| `sync.fk_stale` | SYNC_STATE | WARNING | An FK's source or target column changed after it was last validated. Re-validate. ERROR under `strict=True`. |
 | `quality.high_speed_residential` | DATA_QUALITY | WARNING | Residential link with speed limit above the configured threshold. |
 
 ## Common variations
@@ -189,7 +189,7 @@ Stable identifier strings let you script around specific findings without parsin
     open("report.html", "w").write(render_validation_html(net, report))
     ```
 
-    Requires `pip install 'netstead[reports]'`. When that extra is not
+    Requires the `[reports]` extra (see [Install](../install.md#3-choose-extras)). When that extra is not
     installed, `--html` still writes a file — the older corral
     table-only HTML — and prints a stderr note pointing at the install
     command.
@@ -239,5 +239,5 @@ Stable identifier strings let you script around specific findings without parsin
 ## See also
 
 * [Architecture](https://e-lo.github.io/netstead/corral/architecture/) — the four-pass validator design.
-* [Edit with rollback](edit-with-rollback.md) — `sync.fk_stale` is produced by edits without a `recompute_fks`.
+* [Edit with rollback](edit-with-rollback.md) — `sync.fk_stale` is produced by edits made after the last validation.
 * [API reference](../reference/api.md) — `ValidationReport`, `Issue`, `Severity`, `Category`.

@@ -37,7 +37,7 @@ net = Network.from_source("./network.duckdb")              # single duckdb
 
 **Building networks from open data.** `netstead build --source osm` (or `--source overture`) turns a place name, bbox, or point + buffer into a validated GMNS node + link network — no import code, no manual tag mapping.
 
-**Exploring in a browser Workbench.** `netstead app` opens a local app with a linked map and tables, validation with proposed fixes, selection verification, and a natural-language assistant that drafts actions for you to approve.
+**Exploring in a browser Workbench.** `netstead app` opens a local app with a linked map and tables, validation with proposed fixes, selection verification, and a natural-language assistant that drafts actions for you to approve. Edits are staged in the session (listed in a Changes pane, with undo) until you save a copy, and every action replays as Python. The first start offers a short setup that picks a language model for this machine, or none; `netstead setup` does the same from a terminal.
 
 **Natural-language selection.** `netstead select` resolves a plain-English description ("residential links north of the river") to GMNS link / node ids, through Anthropic, OpenAI, Gemini, or a local Ollama model (the `[nl]` extra).
 
@@ -176,7 +176,7 @@ The four install tools (uv, uv pip, pip, pipx), the full table of extras and wha
 
     ---
 
-    How the Workbench differs from GeoLibre, QGIS, ArcGIS and the GMNS modelling tools, and how to use them together.
+    How the Workbench differs from GeoLibre, QGIS, ArcGIS and the GMNS modeling tools, and how to use them together.
 
     [:octicons-arrow-right-24: Compare tools](workbench-and-other-tools.md)
 

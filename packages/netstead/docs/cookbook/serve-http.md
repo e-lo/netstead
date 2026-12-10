@@ -47,8 +47,12 @@ INFO:     Uvicorn running on http://127.0.0.1:8000
 `[server]` brings in FastAPI, uvicorn and pydantic-settings. Add `[graph]` as well if you want `/networks/{id}/quality` — the GMNS rule pack's connectivity rule needs scipy:
 
 ```bash
-pip install 'netstead[server,graph]'
+pip install \
+  "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+  "netstead[server,graph] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
 ```
+
+netstead is not on PyPI yet, so this installs from GitHub; see [Install](../install.md).
 
 ### 2. Generate a dev token
 
@@ -210,7 +214,11 @@ Interactive OpenAPI at `http://127.0.0.1:8000/docs`.
 
     ```dockerfile
     FROM python:3.12-slim
-    RUN pip install 'netstead[server,graph]'
+    # git is needed to install from GitHub until netstead is on PyPI
+    RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+    RUN pip install \
+        "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+        "netstead[server,graph] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
     COPY server.yaml /etc/netstead/server.yaml
     CMD ["netstead", "server", "run", "--config", "/etc/netstead/server.yaml"]
     ```

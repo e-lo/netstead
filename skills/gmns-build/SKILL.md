@@ -8,24 +8,36 @@ description: Build a GMNS network from OpenStreetMap for a place, bounding box, 
 Use this skill when the user wants to *create* a GMNS network from OpenStreetMap,
 rather than validate, convert, or edit one they already have. The capability
 lives in `netstead.osm` and the `netstead build` CLI command, and needs the optional
-`[osm]` extra (`pip install 'netstead[osm]'`).
+`[osm]` extra (or `[overture]` for `--source overture`).
 
 For *format* conversion of an existing network use `gmns-convert`; for fixing a
 built network use `gmns-clean`; to interpret validation use `gmns-validate`.
 
 ## Workflow
 
-1. **Confirm the extra is installed.** `pip install 'netstead[osm]'` (pulls
-   `requests` + `pyyaml`). Without it the command exits with an install hint.
+1. **Confirm the extra is installed.** netstead is not on PyPI yet, so
+   install from GitHub with the extra in the brackets:
+   ```bash
+   pip install \
+     "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+     "netstead[osm] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
+   ```
+   Without the extra the command exits with an install hint.
 2. **Pick the area spec — exactly one:**
    - `--place "City, ST"` — geocoded via Nominatim to a boundary polygon.
    - `--bbox west,south,east,north` — EPSG:4326; best for scripted/repeated runs.
    - `--point lat,lon --buffer METRES` — a circle of road around a coordinate.
-3. **Pick `--network-type`:** `drive` (default) / `walk` / `bike` / `all`.
+3. **Pick `--network-type`:** `roads` (default: motorway through residential,
+   service roads, links, busways), `paths` (footways, paths, pedestrian ways,
+   steps, tracks, cycleways, bridleways), or both (`roads,paths`, or repeat the
+   option). The old names still work but are deprecated: `drive` = `roads`;
+   `walk`, `bike`, `all` = `roads,paths`.
 4. **Build and write:**
    ```bash
-   netstead build --place "Leavenworth, WA" --network-type drive --format csv ./net
+   netstead build --place "Leavenworth, WA" --network-type roads --format csv ./net
    ```
+   A destination with no extension is written as Parquet unless you pass
+   `--format`.
 5. **Validate the result:** `netstead validate ./net` — the build is already
    schema-valid, but confirm and surface any warnings.
 

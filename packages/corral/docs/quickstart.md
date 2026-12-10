@@ -108,13 +108,16 @@ for issue in report.issues[:5]:
     print(f"  {issue.severity.value:9} {issue.code:30} {issue.message[:60]}")
 ```
 
-In a Jupyter notebook, evaluating `report` on its own renders an HTML card grouped by severity. In a script, you can also serialize to JSON for CI:
+In a Jupyter notebook, evaluating `report` on its own renders an HTML card grouped by severity. In a script, serialize it to JSON for CI, or to a single self-contained HTML page you can open in a browser or attach to an email:
 
 ```python
 import tempfile, pathlib
 with tempfile.TemporaryDirectory() as d:
     report.to_json(pathlib.Path(d) / "validation.json")
+    report.to_html(pathlib.Path(d) / "validation.html")
 ```
+
+The HTML page lists findings by severity with filters for severity, category, table and code; click a row to see its fix hint. Data, filters and the "Export JSON" button work offline. When findings carry coordinates, a map view loads Vega-Lite from a CDN; pass `include_map=False` for a fully offline page.
 
 ### 4. Scope to a spatial subset
 
@@ -184,7 +187,7 @@ Each accordion below is one alternative to the defaults used above. The first (m
     ```
 
 ??? note "Pass the spec from a URL or another package"
-    `spec=` accepts a local path, a URL, or an already-loaded `Spec` object. Useful for sharing a spec across many sibling datasets.
+    `spec=` accepts a local path, a URL, or an already-loaded `corral.spec.DataPackage` (for example from `corral.spec.load_package`). Useful for sharing a spec across many sibling datasets.
 
     <!-- doctest: skip — placeholder URL; fetching a spec needs network access -->
     ```python
@@ -193,6 +196,52 @@ Each accordion below is one alternative to the defaults used above. The first (m
         spec="https://example.org/specs/my-spec/datapackage.json",
     )
     ```
+
+??? note "Add your own data-quality rule"
+    Validation checks structure. For plausibility checks ("is this value suspicious?"), write a rule for the generic `corral.quality` framework. A rule has a `code`, a `description`, a default `severity`, a cheap `applies_to(package)` check and a `run(package, report)` method — add a third `config` argument to receive its `RuleConfig`. Express the predicate as an ibis expression so DuckDB does the filtering and only the offending rows reach Python:
+
+    ```python
+    from corral.quality import RuleConfig, register_rule, run_quality
+    from corral.reports import Category, Issue, Severity
+
+    pkg = Package.from_source(sample.csv_dir(), spec=sample.DATAPACKAGE)
+
+    class OldBookRule:
+        code = "quality.old_book"
+        description = "Book published before a cutoff year."
+        severity = Severity.WARNING
+
+        def applies_to(self, package):
+            return "book" in package
+
+        def run(self, package, report, config):
+            cutoff = config.thresholds.get("before_year", 1950)
+            book = package["book"].expr  # the lazy ibis table
+            old = book.filter(book.published_year < cutoff).select("id", "title").order_by("id")
+            for row in old.to_pyarrow().to_pylist():  # only matching rows reach Python
+                report.add_issue(Issue(
+                    severity=self.severity,
+                    category=Category.DATA_QUALITY,
+                    code=self.code,
+                    message=f"book {row['id']} ({row['title']}) was published before {cutoff}",
+                    table="book",
+                ))
+
+    register_rule(OldBookRule())
+    config = {"quality.old_book": RuleConfig(thresholds={"before_year": 1970})}
+    report = run_quality(pkg, config=config)
+    for issue in report.by_category(Category.DATA_QUALITY):
+        print(issue.code, "-", issue.message)
+    ```
+
+    Expected:
+
+    ```text
+    quality.old_book - book 1 (The Left Hand of Darkness) was published before 1970
+    quality.old_book - book 2 (A Wizard of Earthsea) was published before 1970
+    ```
+
+    `run_quality` also loads every rule registered under the `corral.quality.rules` entry-point group, so a package can ship a rule pack that installs with it (netstead's GMNS rules work this way). `RuleConfig(enabled=False)` skips a rule and `severity_override=` changes the severity of what it reports.
 
 ## Pitfalls
 

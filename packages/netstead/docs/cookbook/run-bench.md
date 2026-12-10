@@ -150,9 +150,13 @@ The shape is stable inside a major version. Each phase is one logical operation:
 `netstead bench` times one network end to end. `netstead bench-suite` sweeps *size tiers* over three operation families — `network_create` (load the fixture from each committed storage format, with row counts asserted as a correctness check), `selection` (resolve the versioned natural-language selection cases through the stub parser, cold and warm) and `viz_pack` (pack the network into the browser payload, timing plus byte counts) — and emits one structured document with wall time and peak memory per case. It needs the `[bench]` extra (`psutil`, for process RSS); the `selection` family also wants `[nl]` and returns nothing without it, and live OSM builds want `[osm]`:
 
 ```bash
-pip install 'netstead[bench]'
+pip install \
+  "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+  "netstead[bench,nl] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
 netstead bench-suite --sizes S,M --format md --output bench.md
 ```
+
+(netstead is not on PyPI yet, so the install line uses the GitHub form; see [Install](../install.md).)
 
 | Flag | Default | Meaning |
 |---|---|---|

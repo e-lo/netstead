@@ -17,13 +17,18 @@ For *generic* Frictionless validation on non-GMNS data, use the
 ## Workflow
 
 1. **Always run with `--json`.** The text output is for humans skimming;
-   `--json` gives you a structured array you can group, filter, and count:
+   `--json` gives you one document, `{"header": ..., "issues": [...]}`, that
+   you can group, filter, and count. Spec validation and the data-quality
+   rule pack are separate commands:
    ```bash
-   netstead validate ./network --json > report.json
+   netstead validate ./network --json > report.json    # spec: structure, schema, foreign keys
+   netstead quality ./network --json > quality.json    # GMNS data-quality rules
    ```
-2. **Read `summary` first.** The header tells you total error/warning counts
-   and which tables had issues. If `errors > 0`, the network won't load
-   cleanly — fix those before quality issues.
+2. **Count by severity first.** `netstead validate` exits non-zero when any
+   `error` fires. Fix errors before quality warnings:
+   ```bash
+   jq '.issues | group_by(.severity) | map({severity: .[0].severity, count: length})' report.json
+   ```
 3. **Group by `code`, not by row.** One root cause often emits 100+ issues.
    ```bash
    jq '.issues | group_by(.code)
@@ -58,8 +63,9 @@ For *generic* Frictionless validation on non-GMNS data, use the
 
 - **`quality.disconnected_components`** — the network graph has more than
   one connected component. Either some links are missing, or the data
-  legitimately covers two unrelated areas. Inspect via
-  `Network.from_source(...).components()`.
+  legitimately covers two unrelated areas. Inspect with
+  `netstead.semantics.connected_components(net)` (needs the `[graph]`
+  extra).
 - **`quality.lane_count_mismatch`** — `link.lanes` doesn't match the count
   of rows in `lane.csv` for that link. Either the lane table is incomplete
   or `link.lanes` is wrong.
@@ -70,8 +76,8 @@ For *generic* Frictionless validation on non-GMNS data, use the
   mistagged.
 - **`quality.duplicate_near_nodes`** — two nodes within `epsilon_units`
   (default `1e-5`, in CRS units) of each other. Usually one intersection
-  digitised twice; merge with `netstead.clean.merge_close_nodes`. Tune the
-  threshold for projected networks (metres).
+  digitized twice; merge with `netstead.clean.merge_close_nodes`. Tune the
+  threshold for projected networks (meters).
 - **`quality.sharp_angle_bends`** — a link's inline geometry turns sharper
   than `min_angle_degrees` (default 30°) at an interior vertex. Often a
   stray vertex or a link that should be split at that point.
@@ -96,14 +102,19 @@ The user's report includes:
 
 ```json
 {
-  "table": "link",
-  "code": "quality.high_speed_residential",
   "severity": "warning",
+  "category": "data_quality",
+  "code": "quality.high_speed_residential",
+  "message": "link row 4127 (link_id=4128): facility_type='residential' with free_speed=55.0 > threshold 35.0.",
+  "table": "link",
+  "column": "free_speed",
   "row": 4127,
-  "field": "free_speed",
-  "message": "free_speed=55.0 on facility_type='residential'"
+  "fix_hint": "If the speed is correct, change facility_type to a higher class (e.g. 'tertiary', 'secondary').",
+  "extra": {}
 }
 ```
+
+`row` is the row's position in the table; the message names the `link_id`.
 
 Your response should:
 
@@ -111,9 +122,11 @@ Your response should:
    ```python
    from netstead import Network
    net = Network.from_source("./network")
-   link = net.links.filter(link_id=...).to_pandas().iloc[0]
-   print(link[["link_id", "from_node_id", "to_node_id",
-               "facility_type", "free_speed", "lanes"]])
+   link = net.links.expr
+   print(link.filter(link.link_id == 4128)
+             .select("link_id", "from_node_id", "to_node_id",
+                     "facility_type", "free_speed", "lanes")
+             .to_pandas())
    ```
 2. Inspect the surrounding network. A 55 mph "residential" link with 4
    lanes is almost certainly a minor arterial. Suggest:
@@ -122,38 +135,40 @@ Your response should:
 3. Check whether the issue is systemic — if 200 links are flagged, the
    upstream export is mislabeling a whole road class:
    ```bash
-   jq '[.issues[] | select(.code == "quality.high_speed_residential")] | length' report.json
+   jq '[.issues[] | select(.code == "quality.high_speed_residential")] | length' quality.json
    ```
 4. Don't auto-fix. Quality warnings encode judgment; surface options and let
    the user pick.
 
 ## Example: triaging a fresh report
 
+On the bundled Leavenworth fixture:
+
 ```bash
-netstead validate ./leavenworth --json > report.json
+netstead validate packages/netstead/netstead/fixtures/leavenworth/csv --json > report.json
+netstead quality packages/netstead/netstead/fixtures/leavenworth/csv --json > quality.json
 
-# Headline
-jq '.summary' report.json
-# {"errors": 0, "warnings": 12, "tables": 9}
+# Spec findings by code
+jq '.issues | group_by(.code)
+    | map({code: .[0].code, severity: .[0].severity, count: length})' report.json
+# [{"code": "structural.missing_optional_resource", "severity": "info", "count": 16}]
 
-# Group warnings by code
+# Quality findings by code
 jq '.issues | group_by(.code)
     | map({code: .[0].code, count: length})
-    | sort_by(-.count)' report.json
-# [
-#   {"code": "quality.stranded_node", "count": 7},
-#   {"code": "quality.high_speed_residential", "count": 3},
-#   {"code": "quality.duplicate_link", "count": 2}
-# ]
+    | sort_by(-.count)' quality.json
+# [{"code": "quality.high_speed_residential", "count": 271}]
 ```
 
-Prioritize: 7 stranded nodes are likely safe to drop with `gmns-clean`;
-3 high-speed residentials need human review; 2 duplicate links need
-confirmation that they're not parallel facilities.
+Prioritize: the 16 INFO findings only say which optional tables the
+network doesn't ship, so there is nothing to fix. The 271 high-speed
+residential warnings are one systemic pattern (every residential link is
+posted at 40 mph): either raise the threshold for this network (see the
+customize-quality cookbook) or reclassify the links, after asking the user.
 
 ## See also
 
 - `gmns-author` — fix issues by editing the source tables
-- `gmns-clean` — drop stranded nodes / merge duplicates safely with rollback
+- `gmns-clean` — drop orphan nodes / merge near-duplicate nodes safely with rollback
 - `corral-validate` — non-GMNS Frictionless validation
 - `packages/netstead/netstead/quality/` — source of every `quality.*` code

@@ -11,7 +11,7 @@ This page explains the data-description format that sits underneath every `Packa
 
 ## What it is
 
-The [Frictionless Data Package](https://datapackage.org/) specification is a small, JSON-based standard for describing a directory of tabular files — what tables it contains, what columns each table has, and how the tables relate to each other through foreign keys. It is maintained by the [Open Knowledge Foundation](https://okfn.org/) and is the de-facto common language for data-publishing organisations that need machine-readable structure (Datahub.io, the EU Open Data Portal, the Frictionless Repository ecosystem) and for domain specs that need a portable model — the [General Modeling Network Specification (GMNS)](https://github.com/zephyr-data-specs/GMNS) being the canonical example for transportation networks. corral's `Package` type and netstead's `Network` type are both thin wrappers around a resolved Frictionless Data Package — when you load a network, you are loading a Data Package whose Resources happen to be GMNS link / node / segment tables.
+The [Frictionless Data Package](https://datapackage.org/) specification is a small, JSON-based standard for describing a directory of tabular files — what tables it contains, what columns each table has, and how the tables relate to each other through foreign keys. It is maintained by the [Open Knowledge Foundation](https://okfn.org/) and is the de-facto common language for data-publishing organizations that need machine-readable structure (Datahub.io, the EU Open Data Portal, the Frictionless Repository ecosystem) and for domain specs that need a portable model — the [General Modeling Network Specification (GMNS)](https://github.com/zephyr-data-specs/GMNS) being the canonical example for transportation networks. corral's `Package` type and netstead's `Network` type are both thin wrappers around a resolved Frictionless Data Package — when you load a network, you are loading a Data Package whose Resources happen to be GMNS link / node / segment tables.
 
 ## Why we have it
 
@@ -57,7 +57,7 @@ In corral this is `pkg.tables["link"]` (returning a `corral.dataset.Table`); in 
 
 ### Table Schema
 
-A Table Schema describes the fields of one Resource — name, type, constraints, missing-value tokens. It can live inline inside `datapackage.json` or in a sibling `<name>.schema.json` file (the latter is what GMNS does). corral reads both forms; `Package.write` emits no schema files at all for Parquet / CSV / DuckDB output, and the zip output inlines the schemas into its `datapackage.json`.
+A Table Schema describes the fields of one Resource — name, type, constraints, missing-value tokens. It can live inline inside `datapackage.json` or in a sibling `<name>.schema.json` file (the latter is what GMNS does). corral reads both forms. `Package.write` writes no separate schema files: Parquet and CSV directories and the zip carry a `datapackage.json` with each schema inlined, and DuckDB output carries no descriptor.
 
 ```json
 {
@@ -72,7 +72,7 @@ A Table Schema describes the fields of one Resource — name, type, constraints,
 }
 ```
 
-In corral this is `net.tables["link"].schema` (a Pydantic v2 `Schema` model from `corral.spec`). The schema is what `schema_check` validates row dtypes against and what the docgen pipeline renders into reference pages.
+In corral this is `pkg.tables["link"].schema` (a Pydantic v2 `Schema` model from `corral.spec`). The schema is what `schema_check` validates row dtypes against and what the docgen pipeline renders into reference pages.
 
 ### Foreign Keys
 
@@ -92,7 +92,7 @@ Foreign keys are declared inside each resource's Table Schema (the `foreignKeys`
 }
 ```
 
-In corral this is walked by `net.validate()`'s FK pass (see `corral.validation.foreign_keys`). The same pass also stamps source + target content hashes into the `DirtyTracker` so a later edit + write can warn on out-of-sync FKs (see [architecture §6.3](../architecture.md#63-validation-sync-state)).
+In corral this is walked by `pkg.validate()`'s FK pass (see `corral.validation.foreign_keys`). The same pass also stamps source + target content hashes into the `DirtyTracker` so a later edit + write can warn on out-of-sync FKs (see [architecture §6.3](../architecture.md#63-validation-sync-state)).
 
 ## GMNS-to-Frictionless mapping table
 
@@ -107,7 +107,7 @@ Every GMNS concept lands on a Frictionless concept and a concrete name in corral
 | `signal_phase_mvmt.timeday_id → time_set_definitions.timeday_id` | Composite-ref Foreign Key | walked by `net.validate()` (composite-key path) |
 | Allowed `facility_type` values | Shared Categories (`shared_categories.json`) | resolved by `corral.spec.loader` |
 | Vendored spec versions (`0.95/`, `0.96/`, `0.97/`) | Per-version Data Package definitions | `netstead.spec.load_gmns_spec(version)` |
-| Missing-value tokens (e.g. `-99`) | `missingValues` on the Table Schema | modelled as `Schema.missing_values` in `corral.spec`; **not yet applied on read** — the tokens come through as-is |
+| Missing-value tokens (e.g. `-99`) | `missingValues` on the Table Schema | modeled as `Schema.missing_values` in `corral.spec`; **not yet applied on read** — the tokens come through as-is |
 
 ## What Frictionless gives you (and what it doesn't)
 
@@ -123,11 +123,11 @@ What you *don't* get, and where the rest of the stack picks up:
 
 - **Semantics.** Frictionless is structural only. It knows `from_node_id` is an integer that references `node.node_id`; it does not know what a "node" *means*. Domain semantics (connectivity, geometry assembly, TOD resolution) live in `netstead.semantics`.
 - **Data-quality rules.** Frictionless validates structure — "is this column an integer?". It does not validate plausibility — "is a 65 mph residential street suspicious?". That's the rule-pack pattern in `corral.quality` + the `netstead.quality` GMNS rule pack.
-- **Units and measurement conventions.** Frictionless can say `length` is a `number`; it cannot say it must be in metres. GMNS layers a units convention on top; corral does not police it.
+- **Units and measurement conventions.** Frictionless can say `length` is a `number`; it cannot say it must be in meters. GMNS layers a units convention on top; corral does not police it.
 
 ## Handling non-Frictionless data — the design seam
 
-Real GMNS-adjacent data is not always shipped as a Frictionless package. Modellers receive GTFS feeds, OGC GeoPackages, shapefiles, OSM-derived parquet, raw CSV directories with no manifest, and Avro-with-metadata blobs from upstream systems. The toolkit has a tiered story for handling these:
+Real GMNS-adjacent data is not always shipped as a Frictionless package. Modelers receive GTFS feeds, OGC GeoPackages, shapefiles, OSM-derived parquet, raw CSV directories with no manifest, and Avro-with-metadata blobs from upstream systems. The toolkit has a tiered story for handling these:
 
 ### 1. Today's escape valve — pass `spec=` explicitly
 
@@ -143,7 +143,7 @@ pkg = Package.from_source(
 )
 ```
 
-This says "the data is in the directory, the schema is in my toolchain, glue them together." It is the right escape hatch when the user knows what spec the directory was written against and the file layout matches what the spec expects. This is the only path that exists today, and it is enough for the GMNS use case.
+This says "the data is in the directory, the schema is in my toolchain, glue them together." It is the right escape hatch when the user knows what spec the directory was written against and the file layout matches what the spec expects. This is the only path that exists today, and it is enough for the GMNS use case. Without `spec=` and without a `datapackage.json` beside the source, the tables still load, but nothing can be checked against a schema: `validate()` reports `structural.spec_missing` (and every table as `structural.unexpected_resource`) so the gap is not mistaken for a clean pass.
 
 ### 2. Future extension surface — `SchemaProbe` registry (v1.1+)
 
@@ -155,7 +155,7 @@ This is filed as [issue #177 — Design SchemaProbe registry pattern (parallel t
 
 For sources that *carry their own schema description* in a non-Frictionless format (Avro headers, OGC GeoPackage metadata tables, JSON Schema files, GraphQL schemas), the right shape is a translator that converts the source's native schema into a Frictionless `DataPackage` at load time. The probe pattern in (2) is the registration mechanism; the translator is the conversion logic each probe implements.
 
-Both (2) and (3) keep the rest of corral ignorant of where the schema came from — once the `DataPackage` is in hand, validation, scoping, editing, and rendering all behave identically regardless of whether the schema was hand-written, loaded from `datapackage.json`, or synthesised by a probe.
+Both (2) and (3) keep the rest of corral ignorant of where the schema came from — once the `DataPackage` is in hand, validation, scoping, editing, and rendering all behave identically regardless of whether the schema was hand-written, loaded from `datapackage.json`, or synthesized by a probe.
 
 ## See also
 

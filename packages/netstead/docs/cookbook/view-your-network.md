@@ -120,8 +120,8 @@ RemoteControl plugin).
 
 ## Pitfalls
 
-* **Requires the `[reports]` extra.** `pip install 'netstead[reports]'`
-  (pulls in `jinja2`, `openpyxl` and `pyyaml`). Leaflet itself is vendored —
+* **Requires the `[reports]` extra** (pulls in `jinja2`, `openpyxl` and
+  `pyyaml`; `[all]` includes it). See [Install](../install.md#3-choose-extras). Leaflet itself is vendored —
   no internet required when the report is opened.
 * **No marker clustering yet.** Past a few thousand findings the Leaflet
   canvas slows down. Filter the issue list before passing it in.

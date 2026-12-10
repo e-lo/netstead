@@ -2,7 +2,7 @@
 title: The Workbench and other tools
 audience: users
 kind: concept
-summary: How the Netstead Workbench differs from GeoLibre, QGIS, ArcGIS and the GMNS modelling tools, and how to use them together.
+summary: How the Netstead Workbench differs from GeoLibre, QGIS, ArcGIS and the GMNS modeling tools, and how to use them together.
 ---
 
 # The Workbench and other tools
@@ -16,8 +16,9 @@ DuckDB session and gives them a map and linked tables. What it adds that a GIS d
   cascading deletes across `link`, `node`, `lane`, `segment` and the rest.
 * **Selections that resolve.** A phrase such as "I-90 EB between Exit 85 and Exit 87" becomes a path with
   anchors, candidates, confidence and diagnostics, and can be pinned, saved and exported.
-* **Edits with an audit trail.** Every change is a typed action with undo, lineage, "copy as Python" and,
-  through plugins, ProjectCard output.
+* **Edits with an audit trail.** Every change is a typed action, staged in the session with undo until you save a
+  copy, replayable as Python and, through the project-cards plugin, turned into a ProjectCard from the Changes
+  pane.
 * **Validation on the map.** Issues link to rows and markers; a fix is an edit, not a redraw.
 
 What it deliberately leaves to other tools: cartography beyond color-by, width-by and filter; context layers
@@ -41,8 +42,9 @@ Three roles, one network:
 | Model engine | AequilibraE, DTALite, Path4GMNS, commercial packages | assignment, simulation, skims |
 
 The hand-off between roles is a file. A network saved from the Workbench as Parquet is a directory of one
-GeoParquet file per table, which every GIS canvas and most model engines open directly. Save it from
-**Edits → Save a copy** with the Parquet format, or from Python:
+GeoParquet file per table, which every GIS canvas and most model engines open directly. Save it with the
+header's **Save a copy…** icon (or **Save a copy** in the Changes pane) and the **Parquet folder** format, or from
+Python:
 
 <!-- doctest: skip -->
 ```python
@@ -67,14 +69,16 @@ a large toolbox compiled to WebAssembly, and the same React app shipped as a des
 Jupyter widget. Its plugins are JavaScript bundles that add panels, controls and layers; Python drives it as a
 widget but cannot extend its UI.
 
-The two are complementary rather than competing. GeoLibre is the better canvas: categorised and graduated
+The two are complementary rather than competing. GeoLibre is the better canvas: categorized and graduated
 symbology, legends, print layouts, basemaps, time slider, 3D, and any GeoParquet, COG, PMTiles or service layer
 dropped beside the network. The Workbench is the better session: it keeps the network's tables, selection and
 edit history, which GeoLibre's per-layer feature model has no place for.
 
 Use them together by saving from the Workbench and opening in GeoLibre, on the desktop or from a notebook
-with its `add_geoparquet`. A thin GeoLibre plugin that connects to a running `netstead app` and mirrors the
-selection both ways is a natural later step; the Workbench's action API is designed to be driven that way.
+with its `add_geoparquet`. That file hand-off is the integration for now: the Workbench stays its own app rather
+than becoming a GeoLibre plugin. A thin GeoLibre plugin that connects to a running `netstead app` and mirrors the
+selection both ways is a possible later step, not scheduled; the Workbench's action API is designed to be driven
+that way.
 
 ### QGIS
 
@@ -99,7 +103,8 @@ it as a feature service or run Network Analyst solvers on it.
 plus an ordered set of [ProjectCards](https://github.com/network-wrangler/projectcard). Netstead reads and
 writes the card format rather than depending on Wrangler's pandas stack: Workbench selections export as card
 facility objects, the fix workflow downloads a card, and the project-cards plugin (`plugins/project-cards` in the
-repository) authors cards from Workbench edits.
+repository) authors cards from Workbench edits, including straight from the changes ticked in the Changes pane
+(**Make a card**).
 See [Triage and fix findings](cookbook/fix-findings.md) for the field mapping.
 
 ### Model engines

@@ -36,8 +36,6 @@ Generic, Frictionless-aligned tabular-data-package engine. Powers [Netstead](htt
 
 ## Install
 
-Pick the tool you already use — these are equivalent:
-
 `dbcorral` 1.0.0b2 is not on PyPI yet (the package was renamed from `datagrove` in October 2026; the first
 release under the new name is pending), so the beta installs from GitHub:
 
@@ -49,7 +47,7 @@ uv add "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=pa
 `uv init --bare` makes a new folder a uv project, which `uv add` needs; skip it when you add corral to a project
 you already have. `uv pip install` and `pip install` take the same argument.
 
-Once the PyPI release is out, the usual forms apply:
+Once the PyPI release is out, the usual forms apply; pick the tool you already use, they are equivalent:
 
 ```bash
 # uv (recommended — fastest, handles workspace projects + lockfiles)
