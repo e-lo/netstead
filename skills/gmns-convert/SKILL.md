@@ -18,22 +18,24 @@ columns survive any format; native geo types are not normalized.)
 ## Workflow
 
 1. **Confirm the source is valid first.** A bad source produces a bad
-   destination. Run `corral info <src>` (or `netstead info <src>` for
-   GMNS) to be sure the schema reads cleanly.
+   destination. Run `netstead info <src>` (or `corral info <src>` for a
+   non-GMNS package) to be sure the tables read cleanly.
 2. **Pick the destination format:**
    - **CSV folder** — human-readable, diff-friendly, slow on big tables
    - **Parquet folder** — fastest reads, typed, smaller on disk; preferred
      for pipelines
    - **DuckDB** — single-file database, great for ad-hoc SQL queries
    - **Zip CSV** — single-file portable bundle; nice for email/uploads
-3. **Run the convert command.** Once PR #84 lands, the canonical command
-   is:
+3. **Run the convert command.** `netstead convert` and `corral convert`
+   are the same command. The format is inferred from the destination's
+   extension (`.duckdb`, `.zip`; a bare directory becomes Parquet) or set
+   with `--format csv|parquet|duckdb|zipcsv`:
    ```bash
-   corral convert <src> <dest> --format=parquet
+   netstead convert <src> <dest> --format parquet
    ```
-   Until then, do it programmatically with the Package API (see example).
-4. **Validate the destination.** `corral validate <dest>` after every
-   conversion. A schema-preserving round-trip should produce 0 new issues.
+4. **Validate the destination.** `netstead validate <dest>` (or
+   `corral validate <dest>`) after every conversion. A round-trip should
+   produce no new issues.
 
 ## Format choice cheat-sheet
 
@@ -50,29 +52,31 @@ columns survive any format; native geo types are not normalized.)
 Using the bundled Leavenworth fixture:
 
 ```bash
-# Once PR #84 is merged:
-corral convert \
+netstead convert \
     packages/netstead/netstead/fixtures/leavenworth/csv \
     ./leavenworth_parquet \
-    --format=parquet
+    --format parquet --json
+# {"source": "...", "dest": "./leavenworth_parquet", "format": "parquet",
+#  "engine": "IbisEngine", "table_count": 9, "total_rows": 1239}
 
-corral validate ./leavenworth_parquet --json | jq '.summary'
-# {"errors": 0, "warnings": 0, "tables": 9}
+netstead validate ./leavenworth_parquet --json | jq '[.issues[] | select(.severity == "error")] | length'
+# 0
 ```
 
-Programmatic equivalent (works today):
+`validate --json` emits `{"header": ..., "issues": [...]}`; count or
+filter the `issues` list by `severity`.
+
+Programmatic equivalent:
 
 ```python
 from corral import Package
 
-src = Package.from_source(
-    "packages/netstead/netstead/fixtures/leavenworth/csv"
-)
+src = Package.from_source("packages/netstead/netstead/fixtures/leavenworth/csv")
 src.write("./leavenworth_parquet", format="parquet")
 
 # Round-trip check
 dst = Package.from_source("./leavenworth_parquet")
-assert dst.validate().ok
+assert not dst.validate().has_errors
 ```
 
 ## Example: CSV → DuckDB for ad-hoc SQL
@@ -97,29 +101,32 @@ duckdb ./my_network.duckdb \
 ```python
 from corral import Package
 
-Package.from_source("./my_network").write(
-    "./my_network.zip", format="zip-csv"
-)
+Package.from_source("./my_network").write("./my_network.zip", format="zip")
 ```
 
-The recipient runs `corral validate my_network.zip` directly against
-the zip — no unpack step needed.
+`format="zip"` is an alias for `"zipcsv"`. The recipient runs
+`netstead validate my_network.zip` directly against the zip — no unpack
+step needed.
 
 ## Pitfalls
 
-- **Don't overwrite the source.** Always write to a fresh directory; the
-  writer assumes the destination is empty.
+- **Write to a fresh destination.** `write()` raises `FileExistsError`
+  for an existing destination unless you pass `overwrite=True`; the
+  `convert` command has no overwrite flag, so delete the old output first
+  or pick a new path. An overwrite is staged beside the destination and
+  swapped in when complete, so a failed write leaves the old copy intact.
 - **Parquet column types are stricter than CSV.** A CSV column that happens
   to be all integers but is declared `string` will write a string column.
   If you want typed numeric output, fix the schema first.
 - **DuckDB writes one file** — losing the file loses everything. CSV/Parquet
   directories degrade more gracefully under partial corruption.
-- **Geometry as WKT survives all formats.** Native geo types (e.g.
-  GeoParquet) are not currently emitted.
+- **Geometry encoding depends on the writer.** `netstead.Network.write(...,
+  format="parquet")` writes geometry tables as GeoParquet (WKB with `geo`
+  metadata) and CSV as WKT text. The `convert` command and a bare
+  `corral.Package` keep geometry as WKT text in every format.
 
 ## See also
 
 - `corral-validate` — validate before and after conversion
 - `gmns-validate` — GMNS-specific checks on the converted output
-- PR #84 — adds the first-class `corral convert` CLI command
 - `packages/corral/corral/io/` — read/write backends per format

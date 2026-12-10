@@ -75,7 +75,7 @@ print(scoped.count())
 
 ### 3. Buffered geometry
 
-Buffer a geometry and keep anything that intersects the buffer. `distance_m` is in the **CRS units of the geometry column** — degrees for EPSG:4326 data like Leavenworth — and nothing is reprojected, so for "everything within 100 m of this corridor" on a lat/lon source you either convert metres to degrees yourself or pre-buffer in a projected CRS and pass the result to `from_polygon`:
+Buffer a geometry and keep anything that intersects the buffer. `distance_m` is in the **CRS units of the geometry column** — degrees for EPSG:4326 data like Leavenworth — and nothing is reprojected, so for "everything within 100 m of this corridor" on a lat/lon source you either convert meters to degrees yourself or pre-buffer in a projected CRS and pass the result to `from_polygon`:
 
 ```python
 from corral.dataset.view import from_geometry_buffer
@@ -152,8 +152,8 @@ print(low_ids.count())
 ## Pitfalls
 
 * **No geometry column means no filter.** `from_bbox` / `from_polygon` / `from_geometry_buffer` are a silent no-op on a table that lacks the geometry column — check `table.columns()` if a scope returns everything.
-* **CRS mismatch is silent.** Degrees-vs-metres mismatches produce empty results, not errors. corral does not track a package CRS; know the CRS of your geometry column.
-* **`distance_m` is not metres unless your CRS is.** The buffer runs in the geometry column's units with no reprojection — on EPSG:4326 that's degrees.
+* **CRS mismatch is silent.** Degrees-vs-meters mismatches produce empty results, not errors. corral does not track a package CRS; know the CRS of your geometry column.
+* **`distance_m` is not meters unless your CRS is.** The buffer runs in the geometry column's units with no reprojection — on EPSG:4326 that's degrees.
 * **Shapely needed for polygon / geometry objects** (not for bbox or WKT strings). `pip install shapely`, or `pip install 'netstead[clean]'`, brings it in.
 * **Single-table scope is *not* FK-aware.** If you bbox-filter `geometry` and want only the dependent `link` rows too, use the network-aware scope helpers in `netstead.scope` (`from_nodes`, `from_link`, `connected_component`) instead — those walk the FK graph.
 

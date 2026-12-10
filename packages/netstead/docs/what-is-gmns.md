@@ -39,7 +39,7 @@ GMNS exists so a network produced for one tool travels to another with **zero co
 2. Consumers (modelers, routing services, analysis tools) read GMNS directly.
 3. The spec is small enough that bespoke conversions are practical when a tool *doesn't* speak GMNS natively — but the goal is that they don't have to be written twice.
 
-GMNS is **not** a modeling format with semantics baked in (capacity calculations, BPR functions, signal optimisation). It is the *substrate* on which those tools operate. The same GMNS network feeds a microsimulation, a static-equilibrium assignment, and an active-transportation accessibility analysis.
+GMNS is **not** a modeling format with semantics baked in (capacity calculations, BPR functions, signal optimization). It is the *substrate* on which those tools operate. The same GMNS network feeds a microsimulation, a static-equilibrium assignment, and an active-transportation accessibility analysis.
 
 ## Mental model
 
@@ -73,7 +73,7 @@ This is why the Netstead validator's structural and schema passes are inherited 
 
 [GTFS](https://gtfs.org/) (General Transit Feed Specification) is a separate spec, scoped to **scheduled public transit** — routes, stops, trips, stop-times. GMNS is scoped to the **routable roadway / street network** — links, nodes, lanes, signals.
 
-The two are complementary and frequently combined: GMNS for the street network the bus drives on, GTFS for the bus schedule. Bridging tools like [openmobilitydata.org](https://openmobilitydata.org) and the in-development GTFS-GMNS reconciliation patterns let a transit assignment use both.
+The two are complementary and frequently combined: GMNS for the street network the bus drives on, GTFS for the bus schedule. Reconciling the two (snapping stops and route shapes to GMNS links) is still mostly done tool by tool; a transit assignment that uses both needs that bridge.
 
 GMNS deliberately does not duplicate GTFS. A `transit_route` table is *not* in GMNS — that's GTFS's job.
 

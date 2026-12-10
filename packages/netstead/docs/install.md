@@ -124,7 +124,7 @@ While the beta installs from GitHub, the extras go in the same place inside the 
 | `reports` | `openpyxl` + `jinja2` + `pyyaml` | The HTML map viewer (`netstead.map`) and XLSX findings export |
 | `all` | every extra above | Single-flag full install |
 
-Two combinations cover the quickstarts: `[server,graph,nl]` for the
+Two combinations cover the quickstarts: `[server,graph,nl,osm]` for the
 [Workbench quickstart](quickstart-workbench.md) and `[clean,graph]` for the
 [Python quickstart](quickstart.md).
 
@@ -144,10 +144,8 @@ What the rows mean:
 - `extra:<name>[<module>]` — whether that extra's key module imports (`importable`, or
   `not installed (ModuleNotFoundError); install with ...`). An optional extra that is absent is **not** a
   failure, so these rows are always `ok`; in `--json` the `installed` field carries the true/false answer.
-  `doctor` probes `clean`, `server`, `mcp` and `notebook`; for `graph` or `nl`, try the import directly
-  (`uv run python -c "import netstead.graph"`), which prints the message described under
-  [ImportError: requires the [graph] extra](#importerror-requires-the-graph-or-clean-extra) if it's missing.
-  The install hint names `uv sync --extra <name>`, which is the command inside a checkout of the `netstead`
+  `doctor` probes one or more key modules of every extra: `clean`, `graph`, `server`, `mcp`, `notebook`, `osm`,
+  `overture`, `reports`, `nl` and `bench`. The install hint names `uv sync --extra <name>`, which is the command inside a checkout of the `netstead`
   repository; in your own project use `uv add 'netstead[<name>]'`.
 - `spec:0.95`, `spec:0.96`, `spec:0.97` — the vendored GMNS versions each load with their 25 resources.
 - `fixture:leavenworth` — the bundled network loads (`loaded 339 links from csv fixture`). If this row fails,
@@ -164,6 +162,15 @@ What the rows mean:
 and which local model fits it, asks four questions (what may leave this machine, spending limits for a cloud
 provider, where your networks are and the save format, and the GMNS version), and saves only the answers you
 change. Press Enter to keep a current value. It installs nothing; add a cloud key with `netstead llm set-key`.
+
+The first answer is enforced, not just recorded: answering that nothing may leave this machine sets
+`llm.allow_remote = false`, and from then on netstead refuses to send a request to any provider whose address is
+not on this machine (the Workbench says "Cloud providers are turned off (llm.allow_remote)"). The folders answer
+sets `io.allowed_roots`, which the Workbench's own setup shows but cannot change. The spending limits
+(`assistant.cost_guard_usd`, default $1 per request, and `assistant.monthly_cap_usd`) are saved and go into the
+budget note; the cost guard that holds a request above the limit for approval is
+[on the roadmap](roadmap.md), not enforced yet. What does stop a cloud model today is the assistant's token budget
+per session, `assistant.remote_token_budget`.
 
 ```bash
 uv run netstead setup
@@ -200,11 +207,14 @@ asking anything.
     extra; it is the command `netstead doctor` names in its hints.
 
 ??? note "Expose the Workbench or the HTTP server to other machines"
-    `netstead app` binds `127.0.0.1` by default. `--host 0.0.0.0` exposes it to the network with no
-    authentication in front of it (and, with `io.allowed_roots` empty, exposes your home folder through the
-    file browser), so don't do that on a shared network; see
+    `netstead app` binds `127.0.0.1` by default. The Workbench has no authentication, so `--host 0.0.0.0` (or any
+    other non-loopback host) is refused with exit code 2 until `io.allowed_roots` is set explicitly; an empty
+    list would otherwise expose your home folder through the file browser. With the roots set it starts, prints a
+    warning, and anyone who can reach the port can read and write those folders, so don't do that on a shared
+    network. On an exposed Workbench the first-run setup only says to run `netstead setup` on the server. See
     [Explore networks in the Netstead Workbench](cookbook/workbench.md#quick-start) for the details and
-    [Self-host the HTTP server](cookbook/serve-http.md) for the bearer-token server built for that job.
+    [Self-host the HTTP server](cookbook/serve-http.md) for the bearer-token server (and its Podman / Docker
+    container image) built for that job.
 
 ## Pitfalls
 

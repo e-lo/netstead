@@ -36,7 +36,8 @@ expr = e.from_records({"a": [1, 2, 3]})         # columnar dict -> engine
 ```python
 pkg.tables["link"].to_pandas()        # -> pandas.DataFrame (nullable dtypes)
 pkg.tables["link"].to_polars()        # -> polars.DataFrame
-pkg.tables["link"].collect()          # -> engine-native (ibis) for further lazy work
+pkg.tables["link"].collect()          # -> ibis table over a DuckDB temp table (computed once, fixed row order)
+pkg.engine.to_arrow(pkg.tables["link"].expr)  # -> pyarrow.Table
 ```
 
 `to_pandas()` returns the cross-engine nullable dtype family (`Int64` / `Float64` / `string` / `boolean`) so missing integers never silently become floats.

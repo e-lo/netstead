@@ -5,7 +5,6 @@ kind: tutorial
 summary: What you see in the browser Workbench and why it matters — the linked map and table, selection and ambiguity, validation severities, edits and versions, replay as Python.
 ---
 
-<!-- screenshots: refresh after the beta-feedback PR merges -->
 
 # Visual tour
 
@@ -17,7 +16,7 @@ Python, is the [Python tour](python-tour.md).
 ## What you'll build
 
 ![Sixty-second walkthrough: open, select, validate, fix, replay](assets/screenshots/workbench-walkthrough.gif){ .screenshot }
-*Open, select, validate, fix, replay: the tour in a minute. (screenshot predates the panel restructure)*
+*Open, select, validate, fix, replay: the tour in a minute.*
 
 By the end you will be able to read the Workbench the way a modeler reads it: a GMNS network on a map, its
 tables beside it, a selection with a status you can trust, a validation report whose severities mean something,
@@ -26,8 +25,8 @@ an edit log with versions, and a script that reproduces all of it.
 ## Prerequisites
 
 Follow step 1 of the [Workbench quickstart](quickstart-workbench.md#1-install-and-open-the-network) to install
-`netstead` with the `[server,graph,nl]` extras and open the Leavenworth fixture with `--provider stub`. This
-page doesn't repeat the commands; if the install or the first run fails, see
+`netstead` with the `[server,graph,nl,osm]` extras and open the Leavenworth fixture with `--provider stub` (skip the
+first-run setup dialog if it opens). This page doesn't repeat the commands; if the install or the first run fails, see
 [Install and troubleshoot](install.md).
 
 ## Steps
@@ -35,7 +34,7 @@ page doesn't repeat the commands; if the install or the first run fails, see
 ### 1. A GMNS network on a map
 
 ![The Workbench with the Leavenworth network open](assets/screenshots/workbench-01-open.png){ .screenshot }
-*Leavenworth, WA: 339 links and 121 nodes, drawn from the `link`, `node` and `geometry` tables. (screenshot predates the panel restructure)*
+*Leavenworth, WA: 339 links and 121 nodes, drawn from the `link`, `node` and `geometry` tables.*
 
 What you see is a small, real street network: downtown Leavenworth, an OSM-derived grid about 2 km across,
 with Highway 2 along the south and residential streets fanning north. The header says what it is made of:
@@ -52,16 +51,16 @@ bounding box: the first thing to try whenever the map looks empty.
 ### 2. The linked table
 
 ![Split view: a link picked on the map, its row focused in the table](assets/screenshots/workbench-02-split.png){ .screenshot }
-*Split view. One record, three views: the link on the map, its row in the table, its attributes in Details. (screenshot predates the panel restructure)*
+*Split view. One record, three views: the link on the map, its row in the table, its attributes in Details.*
 
-**Split** puts the `link` table next to the map. The rail on the left of the table lists every table in the
+**Split** puts the `link` table under the map. The rail on the left of the table lists every table in the
 network with its row count: `link`, `node`, `geometry`, `lane`, `link_tod` and the rest. Click a link on the
 map and three things agree on which record you mean: the map outlines it, the table scrolls to and outlines
 its row, and the **Details** panel opens on the right and lists its attributes. Click a row and the map flies to it.
 
 What the linked table gives you is the half of a network that a map can't show. A speed, a lane count, a
-time-of-day override or a foreign key are table facts; the map can color by one of them at a time (**Find →
-View → Color links by**), but the table shows them all, sortable and pageable, with the key columns (`from_node_id`,
+time-of-day override or a foreign key are table facts; the map can color by one of them at a time (**Links → by**
+in the **Layers and legend** card on the map), but the table shows them all, sortable and pageable, with the key columns (`from_node_id`,
 `geometry_id`) as links you can follow into the other tables. Rows a foreign key away from the focused record,
 such as the link's two end nodes or its lanes, are tinted in every table and on the map. GMNS is a relational
 spec, and the Workbench treats it as one.
@@ -71,10 +70,10 @@ selection, next, is the thing the Workbench records and can replay.
 
 ### 3. A selection you can read back
 
-![Ski Hill Drive selected from the header box](assets/screenshots/workbench-03-select.png){ .screenshot }
-*Ski Hill Drive: 20 links, status `resolved`, and the GMNS selection fragment that names them. (screenshot predates the panel restructure)*
+![Ski Hill Drive selected from the Find pane](assets/screenshots/workbench-03-select.png){ .screenshot }
+*Ski Hill Drive: 20 links, status `resolved`, and the GMNS selection fragment that names them.*
 
-Type `Ski Hill Drive` into the **Find** tab's box and press **Select**. The resolver matches the phrase against
+Open **Find** from the rail, enter `Ski Hill Drive` as the **Street** and press **Select**. The resolver matches the phrase against
 the network's own street names, finds the facility, and marks its 20 links. The **Find** tab shows three
 things worth reading:
 
@@ -96,7 +95,7 @@ same either way.
 ### 4. What an ambiguous anchor means
 
 ![An ambiguous selection: candidate nodes for the anchor, as rings on the map](assets/screenshots/workbench-04-ambiguous.png){ .screenshot }
-*"Cherry Street between Prospect Street and West Center Street": the `to` anchor could be node 60 or node 61. (screenshot predates the panel restructure)*
+*"Cherry Street between Prospect Street and West Center Street": the `to` anchor could be node 60 or node 61.*
 
 Now select `Cherry Street between Prospect Street and West Center Street`. A "between" phrase has a facility
 (Cherry Street) and two **anchors**, the cross streets that bound the stretch; each anchor must resolve to one
@@ -119,9 +118,9 @@ didn't check by hand.
 ### 5. What validation severities mean
 
 ![The Validate panel after Run validation](assets/screenshots/workbench-05-issues.png){ .screenshot }
-*After Run validation: 271 warnings and 16 info, and a dot on the map for every issue with a place. (screenshot predates the panel restructure)*
+*After Run validation: 271 warnings and 16 info, and a dot on the map for every issue with a place.*
 
-**Run validation** (the play icon in the **Validate** tab) runs two kinds of check and lists them together,
+**Run validation** (the play icon in the **Validate** pane) runs two kinds of check and lists them together,
 each with a severity:
 
 - **error** — the network breaks the spec in a way a consumer can't work around: a required table or field is
@@ -138,19 +137,20 @@ that was checked. Spec checks are about whether the file is valid GMNS; quality 
 network is plausible, and they are configurable (**Settings → Validation**, keyed by rule code), so a region
 with 40 mph residential streets can raise the threshold instead of silencing the rule.
 
-Each located issue is a dot on the map, colored by severity; click one in the list (or its crosshair "zoom
-to" icon) and the map flies to its link, Details shows the record, and the table scrolls to the row. Findings
-about a whole table, like the missing-resource notes, have no place on the map; findings that share a code and
-differ only by resource are grouped into one row under a collapsed **Unlocated findings** block. The filters
-(severity, table, code) carry counts, so `quality.high_speed_residential (271)` is one click away from being
-the only thing in the list.
+The list is grouped by finding type: one collapsible row per code and severity
+(`quality.high_speed_residential · warning · 271`, then `structural.missing_optional_resource · info · 16`), with
+the rule's fix hint or the affected tables under it; expand a row to load its findings. Each located finding is
+a dot on the map, colored by severity; click one in the list (or its **Zoom to** icon) and the map flies to its
+link, Details shows the record, and the table scrolls to the row. Findings about a whole table, like the
+missing-resource notes, have no place on the map. The **Severity**, **Table** and **Type** filters carry counts,
+so `quality.high_speed_residential (271)` is one click away from being the only thing in the list.
 
 ### 6. What an edit does to the network
 
-![Fixing a free_speed value from an issue; the Changes tab shows the pending edit](assets/screenshots/workbench-06-fix.png){ .screenshot }
-*Fix on an issue: the editor opens on the issue's column; Apply sends one edit; the Changes tab records it at v1. (screenshot predates the panel restructure)*
+![Fix on a finding: the editor opens on link 1's free_speed with the finding as the note](assets/screenshots/workbench-06-fix.png){ .screenshot }
+*Fix on a finding: the editor opens on the finding's column; Apply sends one edit, which the Changes pane records.*
 
-Press **Fix** on a `quality.high_speed_residential` issue. The editor opens on that record and that column
+Expand the `quality.high_speed_residential` row and press **Fix** on one of its findings. The editor opens on that record and that column
 (`link 1 · free_speed`), prefilled with `40`, and with the issue as the edit's note, which you can replace
 with your own reason (`Residential street: posted 35 mph`). Change the value to `35` and press **Apply**.
 
@@ -172,19 +172,24 @@ Three things happen, and each is visible:
   the **Changes** pane with its own **Fix**, so you can put it right where you found it. A speed of 35 raises
   no warning, so the count stays at 0.
 
-You can also edit straight from the Details panel: double-click a field (or press Enter on it), type, and press
-Enter or Cmd/Ctrl+Enter; Escape cancels.
+Details is the editor for the focused record: double-click a field (or press Enter on it, or click its pencil),
+type, and press Enter or Cmd/Ctrl+Enter; Escape cancels. **Edit all fields…** opens the whole record as a form.
+In the **Changes** pane every change is listed newest first, with its state (**Staged**, **Saved**, or **In a
+card**); click one to go to its records, or tick several to undo, save or put only those in a card.
 
 Why it matters: an edit in the Workbench is a typed action with a note, a version and an undo, not a cell
 changed in a spreadsheet. That is what makes the next two steps possible.
 
+![The Changes pane after Apply: one staged edit, with undo and redo](assets/screenshots/workbench-06b-changes.png){ .screenshot }
+*The staged edit in the Changes pane; the network picker reads `1 staged`.*
+
 ### 7. What "Session as Python" is for
 
 ![Session as Python: the whole session as a replayable script](assets/screenshots/workbench-07-python.png){ .screenshot }
-*Every action you took, as the script that repeats it. (screenshot predates the panel restructure)*
+*Every action you took, as the script that repeats it.*
 
-The strip at the bottom of the window shows the last action as Python; the code icon in the footer (tooltip
-"Copy session as Python") shows the whole session as one script: the imports, `app = Session()`, and one
+The strip at the bottom of the window shows the last action as Python; the code icon at its right (tooltip
+"Session as Python") shows the whole session as one script: the imports, `app = Session()`, and one
 `app.do(...)` line per action, from `OpenNetwork(source=...)` through `Select`, `PinAnchor`, `RunValidation`,
 `EditCells` and `UndoEdit`.
 
@@ -198,11 +203,11 @@ so a fresh `Session()` needs it in `io.allowed_roots` (see
 ### 8. Saving a copy, and what stays the same
 
 ![Save a copy: the edited network written to a new folder](assets/screenshots/workbench-08-save.png){ .screenshot }
-*Save a copy as a Parquet folder. The source folder is never written to. (screenshot predates the panel restructure)*
+*Save a copy as a Parquet folder. The source folder is never written to.*
 
 The **Save** icon in the header opens a dialog that writes the network as it is now (`v1`, with your fix) to
-a **new** folder or file: name it, choose Parquet, CSV, DuckDB or Zip, and pick a folder inside your home
-directory with **Choose folder…** and **Use this folder**, then **Save**. The save is a job; when it finishes
+a **new** folder or file: name it, choose Parquet, CSV, DuckDB or Zip, pick a folder inside your home
+directory in the dialog's file browser with **Use this folder**, then **Save**. The save is a job; when it finishes
 a toast says where the copy went and which tables differ from the source, the edit reads `Saved` in the
 Changes pane, and the staged count and the yellow outline clear.
 
@@ -211,6 +216,13 @@ never overwrites an existing copy, so an afternoon of edits can't damage the fil
 warnings are listed and confirmed before a save goes ahead. A Parquet copy opens directly in GeoLibre, QGIS or
 ArcGIS Pro, and feeds AequilibraE, DTALite and Path4GMNS; see
 [The Workbench and other tools](workbench-and-other-tools.md) for how to move between them.
+
+A saved copy is one way to keep changes. The other is a ProjectCard: tick changes in the Changes pane and press
+**Make a card** (with the project-cards plugin installed) to describe them as a project that applies to any copy
+of the base network; see [Author ProjectCards in the Workbench](cookbook/workbench-project-cards.md).
+
+![Make a card: the ticked change, the card's fields, the check and where to write it](assets/screenshots/workbench-09-make-card.png){ .screenshot }
+*Make a card from the Changes pane: the ticked change becomes a `roadway_property_change`.*
 
 ## Next steps
 

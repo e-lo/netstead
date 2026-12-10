@@ -15,6 +15,7 @@ This page lists the 21 core Actions in `netstead.workbench.actions.CORE_ACTIONS`
 
 * **mutates** — the assistant must draft the Action and get approval before applying it; it also marks what `undo` and rollback care about.
 * **runs as job** — the slow work runs on a background job thread; `Session.dispatch` waits for it, `Session.submit` returns the `Job`.
+* **assistant_compact** — offered to a model on this machine in the assistant's compact tool set (`assistant.compact_tools`), though it mutates: `EditCells`, `DeleteRows` and `UndoEdit`.
 * **replay** — what the "copy as Python" snippet does with the fields: fields equal to their default are omitted; `replay_omits` fields are left out (`expected_version`, a guard that only means something in the live session); `replay_overrides` are forced (`BuildNetwork` always replays with `approved=True`).
 
 All 21 core Actions have `assistant = True`, the class flag that lets an Action be offered to the natural-language assistant at all. The flag matters for plugin Actions: a plugin that is opted in through `assistant.plugins` can still keep one of its Actions out of the assistant's tools by setting `assistant = False` on that class. Which *core* Actions the assistant may call is a setting, `assistant.actions` (14 by default; `open_network` and `close_network` are never offered) — see the [Settings reference](settings.md#assistant-the-natural-language-assistant).

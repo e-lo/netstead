@@ -59,8 +59,12 @@ If the `with` block raises instead, the session reverses every op and `net` is b
 The `[clean]` extra brings in the geometry stack the ops depend on — `shapely`, `geopandas`, `pyproj`:
 
 ```bash
-pip install 'netstead[clean]'
+pip install \
+  "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+  "netstead[clean] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
 ```
+
+netstead is not on PyPI yet, so this installs from GitHub; see [Install](../install.md#3-choose-extras).
 
 ### 2. Open a Session
 
@@ -210,7 +214,7 @@ A cleanly committed session makes its edits the network's new baseline, so the w
     ```
 
 ??? note "Run one op from the shell"
-    Useful in pipelines; the CLI opens the session, writes the result, and suppresses the dirty-write warning for you. Without `--dest` the edited network is written back over `<src>` in its own format.
+    Useful in pipelines; the CLI opens the session, lets it commit, then writes the result, so no dirty-write warning fires. Without `--dest` the edited network is written back over `<src>` in its own format.
 
     ```bash
     netstead clean remove-orphans <src> --dest ./out.parquet
@@ -261,8 +265,7 @@ A cleanly committed session makes its edits the network's new baseline, so the w
 * **`threshold_m` is in coordinate units, not always meters.** The name reflects the common projected case. On a WGS84 (lat/lon) network like Leavenworth the units are *degrees* — `0.0005` ≈ 56 m. Pass a value in your network's CRS units, not a string like `"2m"`.
 * **`merge_close_nodes` returns a list, not one `EditResult`.** It touches two tables (`node` + `link`), so it returns `[node_result, link_result]`. The single-table ops (`remove_orphans`, `simplify_geometry`, `recompute_lengths`) return one `EditResult`.
 * **`simplify_geometry` edits whichever table holds the shapes.** Its `EditResult` targets `link` when geometry is inline and `geometry` when it is carried via `geometry_id` — read `result.edit.table` rather than assuming `link`. `recompute_lengths` always edits `link`, because that is where `length` lives (see the variation above).
-* **Pass `--dest` to the CLI ops when the source is a CSV directory.** Without it the op writes back over the source as parquet, and that in-place rewrite currently fails partway after the CSVs are gone ([tracked as a follow-up](https://github.com/e-lo/netstead/issues)). `--dry-run` is safe either way.
-* **Write after the `with` block, not inside it.** Until the session commits, its edits count as unsaved changes and `net.write(...)` raises `OutOfSyncWarning` ([#164](https://github.com/e-lo/netstead/issues/164)).
+* **Write after the `with` block, not inside it.** Until the session commits, its edits count as unsaved changes and `net.write(...)` warns with `OutOfSyncWarning` ([#164](https://github.com/e-lo/netstead/issues/164)).
 * **A 100%-null column can break the write** ([#163](https://github.com/e-lo/netstead/issues/163)). Writing an edited table could fail when a column was entirely null. The issue's original repro (`netstead clean remove-orphans` on the Leavenworth fixture) now succeeds. If you still hit it, cast the all-null column to a concrete type (or drop it) before the write, and add your case to the issue. The old `--engine pandas` workaround no longer exists: DuckDB is the only engine since #195.
 * **The CLI ops overwrite `<src>` unless you pass `--dest`.** The write is staged beside the source and swapped in once complete, so a failure leaves the original in place, and a directory source keeps its format (a CSV directory stays CSV). It is still an overwrite, though: there is no undo once the swap has happened. Pass `--dest` (or run with `--dry-run` first) to keep the original.
 * **Don't mutate tables outside the session.** Direct `net.links.expr.execute().assign(...)` writes bypass the session entirely and aren't rollback-able.

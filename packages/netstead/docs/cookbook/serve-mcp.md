@@ -36,8 +36,12 @@ arguments and the JSON reply appear inline in the chat.
 The `[mcp]` extra brings in `mcp` (the official Python SDK, v1 API). Add `[graph]` too: `connected_components` and `quality_check` need scipy, and without it those two tools fail at call time:
 
 ```bash
-pip install 'netstead[mcp,graph]'
+pip install \
+  "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+  "netstead[mcp,graph] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
 ```
+
+netstead is not on PyPI yet, so this installs from GitHub; see [Install](../install.md).
 
 ### 2. Test the server runs
 
@@ -103,7 +107,7 @@ Each of these exercises a different tool — paste them into a chat with the ser
 
 * **"What's in the GMNS network at `packages/netstead/netstead/fixtures/leavenworth/csv`?"** — agent calls `describe_network`, returns spec version `0.97`, 339 links, 121 nodes and the nine table names.
 * **"Run the quality rules on that network and summarize the warnings by code."** — agent calls `quality_check`, groups the `issues` list by `code`, and reports the counts.
-* **"Scope the network to the shortest paths between nodes 1, 25 and 50 and tell me how many links that is."** — agent calls `scope_from_nodes` with `node_ids=[1, 25, 50]` and `path_between=true` (the default). See the known issue on this tool in the [MCP tools reference](../ai/mcp-tools.md#scope_from_nodessource-node_ids-path_between).
+* **"Scope the network to the shortest paths between nodes 1, 25 and 50 and tell me how many links that is."** — agent calls `scope_from_nodes` with `node_ids=[1, 25, 50]` and `path_between=true` (the default). With `path_between=false` the scope keeps only links between two seeds; see the [MCP tools reference](../ai/mcp-tools.md#scope_from_nodessource-node_ids-path_between).
 
 ## Common variations
 

@@ -45,7 +45,7 @@ Each format has different trade-offs for cold-read latency, write speed, and pre
 | `csv` (directory) | Slowest — full scan, no schema. | Slow — text encoding. | None. | Universal. Any tool reads CSV. |
 | `parquet` (directory, one file per table) | Fast — columnar, schema embedded. | Fast. | Yes — column + row-group prune. | Wide. Arrow, DuckDB, Polars, pandas. |
 | `duckdb` (single file) | Fastest — pre-indexed, statistics cached. | Slowest — DDL + insert per table. | Yes — full SQL. | DuckDB-only readers. |
-| `zipcsv` (single `.zip`) | Slow — text decode after unzip. | Medium. | None. | Universal + single-file. Carries an inlined `datapackage.json`. |
+| `zipcsv` (single `.zip`) | Slow — each table is unzipped and loaded whole. | Medium. | None. | Universal + single-file. Carries an inlined `datapackage.json`. |
 
 ### 2. Run `corral convert`
 
@@ -154,7 +154,7 @@ See [Read from S3](read-from-s3.md) for credential handling.
     ```
 
 ??? note "Compress the CSV output (zipcsv)"
-    Same wire format as CSV but typically 5–10× smaller — useful for emailing or storing in artifact stores. The archive also carries a `datapackage.json` with the schemas inlined, so it reloads without a separate spec.
+    Same wire format as CSV but typically 5–10× smaller — useful for emailing or storing in artifact stores. The archive also carries a `datapackage.json` with the schemas inlined, but corral does not read it back automatically yet, so pass `spec=` when you reload the zip.
 
     ```bash
     corral convert ./csv_dir ./out.zip --format zipcsv
@@ -177,7 +177,7 @@ See [Read from S3](read-from-s3.md) for credential handling.
 * **All-null columns lose their type without a schema.** A column that is 100% null in the source CSV comes back as a string column unless the declared type is available — pass `spec=` (or keep the `datapackage.json` next to the source) so the cast is applied. Background in [#163](https://github.com/e-lo/netstead/issues/163).
 * **Converting *to* CSV loses dtypes.** Re-reading the CSV without a schema infers columns afresh. Round-trip safety relies on the schema being re-applied at load time — pass `spec=` again (netstead does this automatically for GMNS-shaped directories).
 * **DuckDB files lock per-process.** Two Python processes can't open the same `.duckdb` file in write mode at once. For shared use, write parquet instead.
-* **Zip-CSV holds the whole archive in memory on read.** Fine for Leavenworth-scale networks; not fine for regional ones. Convert zip-CSV to parquet up-front if you'll re-read.
+* **Zip-CSV tables load whole, not lazily.** Each member is extracted to a temp directory and copied into a DuckDB temp table on read, so nothing is pushed down. Fine for Leavenworth-scale networks; not for regional ones. Convert zip-CSV to parquet up-front if you'll re-read.
 * **An existing destination is never clobbered silently.** `Package.write` raises `FileExistsError` unless you pass `overwrite=True`; `corral convert` has no overwrite flag, so delete the old destination first.
 
 ## See also

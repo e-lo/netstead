@@ -2,26 +2,26 @@
 
 ## What this is
 
-A small but realistic example network in [GMNS 0.97](https://github.com/zephyr-data-specs/GMNS) format for the historic Bavarian-themed downtown core of Leavenworth, Washington. Bundled with `netstead` so tests, examples, and the 5-minute getting-started doc all share a single canonical fixture. Provided in four storage variants (CSV, Parquet, DuckDB, zipped CSV) holding identical data, so format adapters can roundtrip and assert equality.
+A small but realistic example network in [GMNS 0.97](https://github.com/zephyr-data-specs/GMNS) format covering Leavenworth, Washington, the small Bavarian-themed town in the Cascades. Bundled with `netstead` so tests, examples, and the 5-minute getting-started doc all share a single canonical fixture. Provided in four storage variants (CSV, Parquet, DuckDB, zipped CSV) holding identical data, so format adapters can roundtrip and assert equality.
 
 ## Why Leavenworth
 
 - **Visually distinctive small town.** The downtown core is a compact, walkable grid surrounded by mountains; easy to recognize on a map.
-- **Realistic topology.** A handful of tertiary streets (Highway 2 / Front Street), one-way couplets, and a few signalized intersections — enough to exercise lane counts, TOD restrictions, and signal tables without the bloat of a regional network.
+- **Realistic topology.** US 2 (`primary`) through town, a handful of tertiary streets (Front Street, Ski Hill Drive), a residential grid, and two signalized intersections — enough to exercise lane counts, TOD restrictions, and signal tables without the bloat of a regional network.
 - **Small enough to load instantly.** Total fixture footprint is well under 5 MB, so it can ride along inside the netstead wheel without bloating pip installs.
 
 ## Coverage
 
 | GMNS table              | Rows | Notes                                                                                |
 | ----------------------- | ---- | ------------------------------------------------------------------------------------ |
-| `node`                  | 121  | `ctrl_type` exercises 5 of the 7 v0.97 shared-categories values (incl. `signal`); `osm_node_id` carries OSM provenance |
+| `node`                  | 121  | `ctrl_type` exercises 6 of the 7 v0.97 shared-categories values (incl. `signal`); `osm_node_id` carries OSM provenance |
 | `link`                  | 339  | `bike_facility` / `ped_facility` / `parking` use v0.97 shared-categories enums; `osm_way_id` carries OSM provenance |
 | `geometry`              | 339  | One WKT LineString per link (true OSM shape where present, else straight)            |
 | `lane`                  | 429  | One row per travel lane per link                                                     |
 | `use_definition`        | 5    | `auto`, `truck`, `transit`, `bike`, `walk`                                           |
 | `use_group`             | 2    | `motorized`, `nonmotorized`                                                          |
 | `time_set_definitions`  | 1    | `weekday_am_peak` (Mon-Fri 07:00-09:00)                                              |
-| `link_tod`              | 1    | AM-peak parking removal on a downtown tertiary link                                  |
+| `link_tod`              | 1    | AM-peak parking removal on one tertiary link (Ski Hill Drive)                        |
 | `signal_controller`     | 2    | One per OSM-tagged signalized intersection                                           |
 
 That's **9 distinct table types** including a TOD restriction and several uses of the v0.97 `shared_categories` enums (`ctrl_type`, `bike_facility_categories`, `ped_facility_categories`, `parking_categories`).
@@ -33,7 +33,7 @@ The bundled data was synthesized from OpenStreetMap via [`osmnx`](https://github
 ```python
 osmnx.graph_from_place(
     "Leavenworth, Washington, USA",   # resolves via Nominatim to the city polygon
-    network_type="roads",
+    network_type="drive",
 )
 ```
 

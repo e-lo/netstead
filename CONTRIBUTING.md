@@ -2,13 +2,13 @@
 
 ## Basic Setup
 
-This is a **uv workspace** with two packages — `corral` (generic Frictionless engine) and `netstead` (GMNS toolkit on top). Install both packages with **all extras**, editable, in a single command from the repo root:
+This is a **uv workspace** with two packages — `corral` (generic Frictionless engine) and `netstead` (GMNS toolkit on top) — plus the first-party Workbench plugin in `plugins/project-cards`. Install every workspace package with **all extras**, editable, in a single command from the repo root:
 
 ```bash
 uv sync --all-packages --all-extras
 ```
 
-That's what CI runs. It creates `.venv/` at the workspace root with both packages installed editable, plus every optional extra (`polars`, `pandas`, `s3`, `gcs`, `azure`, `keyring`, `mcp`, `clean`, `server`, `notebook`) so the full test suite + `--doctest-modules` sweep can collect every file.
+That's what CI runs. It creates `.venv/` at the workspace root with every workspace package installed editable, plus every optional extra (corral's `polars`, `pandas`, `s3`, `gcs`, `azure`, `keyring`, `mcp`; netstead's `osm`, `overture`, `clean`, `graph`, `server`, `mcp`, `nl`, `bench`, `notebook`, `reports`) so the full test suite + `--doctest-modules` sweep can collect every file.
 
 Run things via `uv run`:
 
@@ -29,12 +29,14 @@ uv pip install -e 'packages/corral[polars,s3]'    # quoted for zsh
 uv pip install -e 'packages/netstead[clean,server]'    # transitively gets corral
 ```
 
-### Older / non-uv setup (not recommended)
+### Without uv (not recommended)
+
+There is no `dev-requirements.txt`; the dev tools are the `dev` dependency group in the root `pyproject.toml`.
+Plain pip can still install the packages editable (corral first, since it is not on PyPI yet):
 
 ```bash
-pip install -r dev-requirements.txt
 pip install -e packages/corral
-pip install -e packages/netstead
+pip install -e 'packages/netstead[all]'
 ```
 
 ## General Process
@@ -45,7 +47,7 @@ pip install -e packages/netstead
 4. [Submit a pull-request](#pull-requests)
 5. [Respond to reviews](#review-and-approval-process)
 
-Periodically the `develop` branch will be merged with master and a tagged release will be made and distributed to PyPI.
+Work lands on `main` (the trunk). Releases are tagged from `main` and published to PyPI; the first release under the `netstead` / `dbcorral` names has not happened yet.
 
 By making any contribution to the projects, contributors self-certify to the [Contributor Agreement](#contributor-agreement).
 
@@ -54,7 +56,7 @@ By making any contribution to the projects, contributors self-certify to the [Co
 - Search existing issues to see if your issue has already been brought up.
 - Create new issues to start discussion on a new topic, feature requests, and bugs; linking to any other relevant issues.
 - Fill out issue template to the best of your ability.
-- Indiciate urgency and if you are willing to work on it either using tags or in issue text.
+- Indicate urgency and if you are willing to work on it either using tags or in issue text.
 
 *Issues which do not have a clear user story may not be addressed*
 
@@ -66,7 +68,7 @@ If issue is not super obvious/straightforward, please discuss approach with the 
 
 ## Coding
 
-Get assigned. If you are working on issue, please tag yourself as the assignee (or ask to be tagged if you do not have privledges).
+Get assigned. If you are working on issue, please tag yourself as the assignee (or ask to be tagged if you do not have privileges).
 
 Generally:
 
@@ -76,8 +78,10 @@ Generally:
 - Use Google-style docstrings for public classes and functions
 - Use logging
 - All code should have an associated test
-- [Documentation](#documentation) lives in each package's `docs/` folder (`packages/*/docs`) and is built with `mkdocs`
+- [Documentation](#documentation) lives in each package's `docs/` folder (`packages/*/docs`) and is built with [Zensical](https://zensical.org/) from `mkdocs.yml` configs
 - Public API is documented from docstrings in each package's `docs/reference/api.md`
+- Workbench and plugin UI follow [`docs/design/workbench-ui-style.md`](https://github.com/e-lo/netstead/blob/main/docs/design/workbench-ui-style.md) (icon buttons with tooltips, info-icon help, details in the right-hand drawer, state words). Add a new UI rule there in the same PR.
+- American English in UI text, docs, comments and commit messages. Never rename an identifier only for spelling.
 - Architecture lives in [`packages/corral/docs/architecture.md`](https://github.com/e-lo/netstead/blob/main/packages/corral/docs/architecture.md). Decisions, PRDs, designs and implementation plans go in [`docs/design/`](https://github.com/e-lo/netstead/blob/main/docs/design/README.md) — see its README for the conventions and the index of every record.
 - Right now, this repo prioritizes Legibility/Simplicity >> Efficiency. That might change later.
 
@@ -131,10 +135,10 @@ Paths are relative to the repo root. `T=packages/netstead/tests`, `D=packages/co
 
 A domain run skips the doctests in the source modules. The default run includes them.
 
-The three docs contract suites (every documented Python block runs and its `Expected:` output is compared, every documented CLI flag exists and every documented `--json` example prints the JSON the page shows, every documented `netstead.X` / `corral.X` symbol resolves) are marked `slow`, so run them by name with `-m ""`:
+The docs contract suites (every documented Python block runs and its `Expected:` output is compared, every documented CLI flag exists and every documented `--json` example prints the JSON the page shows, every documented `netstead.X` / `corral.X` symbol resolves, and the Colab quickstart notebook runs cell by cell) are partly marked `slow`, so run them by name with `-m ""`:
 
 ```bash
-uv run --all-extras pytest packages/netstead/tests/test_documented_python_contract.py packages/netstead/tests/test_documented_cli_contract.py packages/netstead/tests/test_documented_api_contract.py -m "" -q
+uv run --all-extras pytest packages/netstead/tests/test_documented_*.py -m "" -q
 ```
 
 ### Checking NL selection accuracy after prompt changes
@@ -149,13 +153,26 @@ It parses each utterance in `scripts/data/nl_eval_set.toml` `--runs` times and p
 
 It never runs in CI. It calls whichever provider you name, so `--provider anthropic`, `openai` or `gemini` spends real tokens; the script says so before it starts.
 
+### Checking the Workbench assistant's planning after prompt changes
+
+`scripts/eval_nl_assistant.py` does the same for multi-step requests: it plans each request in
+`scripts/data/nl_assistant_eval_set.toml` through the same `Assistant.plan` the Workbench uses, on the Leavenworth
+fixture, and scores the plan (correct, valid, repairs) with a breakdown by complexity level. `--provider stub`
+scores the offline grammar alone (no model, no tokens); `--grammar-first` lets the grammar answer first, as the app
+does. Like the selection eval it runs by hand, never in CI, and a remote provider spends real tokens.
+
+```bash
+uv run --all-extras python scripts/eval_nl_assistant.py --provider stub
+uv run --all-extras python scripts/eval_nl_assistant.py --provider ollama --grammar-first --runs 3
+```
+
 ### CI
 
 `.github/workflows/tests.yml` always runs the **full** suite (`-m "" -n auto`), including `slow` and `perf`, on every push and PR across the Python matrix, plus the per-package coverage gates. `bench.yml` also runs the `perf` tests on their own, serially, on PRs that touch performance-critical paths.
 
 ## Documentation
 
-Documentation uses `mkdocs`: one small umbrella site at the repo root plus a site per package.
+Documentation is built with [Zensical](https://zensical.org/), which reads MkDocs-style `mkdocs.yml` configs: one small umbrella site at the repo root plus a site per package.
 
 1. Install the documentation dependency group
 

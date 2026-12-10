@@ -91,9 +91,9 @@ type is looked for only among the streets that meet the one it crosses: a misspe
 letter in five), and a name shared by several of them (`Oak` for Oak Street and Oak Road) matches them all. The
 street itself needs its type: `Cedar from Central to Price` goes to the model.
 
-A route number matches the network's `ref` column, so `I-40` finds a link whose `ref` is `I 40;US 64`.
-Networks without a `ref` column (including those `netstead build` makes from OpenStreetMap today) can only be
-searched by street name.
+A route number matches the network's `ref` column, so `I-40` finds a link whose `ref` is `I 40;US 64`. Networks
+built from OpenStreetMap keep OSM's `ref` tag in that column, and Overture builds put a segment's first route number
+there. Networks without a `ref` column can only be searched by street name.
 
 ## How a stretch between two cross streets is found
 
@@ -121,7 +121,7 @@ With a language model chosen, every request is first read by the pattern parser.
 A request answered this way records `parsed_by: {"provider": "stub", "mode": "pattern", "grammar_first": true}`
 in the history, so you can tell which requests went to the model.
 
-**Ask** (the assistant) works the same way. A question the offline assistant reads in full (`select Cedar St
+**Ask AI** (the assistant) works the same way. A question the offline assistant reads in full (`select Cedar St
 between Central Ave and Price Ave and color by lanes`, `filter lanes >= 2`, `zoom to the selection`, `save the
 selection as downtown`), naming only streets and columns the network has, is planned without the model. Anything
 else (`color by speed` when the column is `free_speed`, `which streets have the most lanes?`) goes to the model.

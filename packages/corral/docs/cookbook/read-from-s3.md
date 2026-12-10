@@ -118,7 +118,7 @@ pkg = read(
 )
 ```
 
-A URL ending in `/` is listed: every child with a known extension (`.csv`, `.parquet`, `.csv.zip`, …) becomes a table; sidecars such as `_SUCCESS` are ignored. A URL to a single file loads that one table. The result is the same `Package` you'd get from a local path.
+A URL ending in `/` is listed: every child with a known extension (`.csv`, `.parquet`, `.csv.zip`, …) becomes a table; sidecars such as `_SUCCESS` are ignored. A URL to a single file loads that one table. The result is the same `Package` you'd get from a local path, with one difference: corral looks for a `datapackage.json` beside local directories only, so for a remote package pass `spec=` (a local path or a URL to the manifest) if you want schema and foreign-key checks. The manifest is fetched with fsspec directly; the credentials cascade does not apply to it.
 
 ### 4. Verify the load is lazy
 
@@ -144,7 +144,8 @@ from corral import Package
 remote = Package.from_source("s3://my-bucket/networks/leavenworth/")
 remote.write(pathlib.Path("cache") / "leavenworth.parquet")  # one-shot download; FileExistsError if it already exists
 
-# Subsequent runs (no manifest is written — pass the spec again if you had one):
+# Subsequent runs: the parquet directory carries a datapackage.json with the schemas
+# the remote package was loaded with (none, unless you passed spec= above).
 pkg = Package.from_source(pathlib.Path("cache") / "leavenworth.parquet")
 ```
 

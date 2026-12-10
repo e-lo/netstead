@@ -40,14 +40,18 @@ scoped: 28 links, 14 nodes
 
 `from_nodes` walks the network through a scipy sparse-graph index (`netstead.graph.GMNSGraph`); scipy ships in the `[graph]` extra. Without it the first scope call raises `ImportError: netstead.graph requires the [graph] extra: pip install 'netstead[graph]'`:
 
+Until netstead is on PyPI, install it from GitHub with `graph` in the brackets (or use `[all]`):
+
 ```bash
-pip install 'netstead[graph]'
+pip install \
+  "dbcorral @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/corral" \
+  "netstead[graph] @ git+https://github.com/e-lo/netstead.git@main#subdirectory=packages/netstead"
 ```
 
 ### 2. Decide `path_between=True` vs `False`
 
 * `path_between=True` (default) — runs BFS shortest paths between every pair of seed nodes and includes all nodes + links on those paths. Gives you the *connected subgraph* containing the seeds.
-* `path_between=False` — keeps just the seed nodes and their incident links. Useful when the seeds already describe a closed region and you don't want extra interior links.
+* `path_between=False` — keeps just the seed nodes and the links that run between two seeds (both ends in the seed set). A link from a seed to a node outside the set is left out, so seeds `[1, 25, 50]` on Leavenworth give 3 nodes and 0 links. Useful when the seeds already describe a closed region and you don't want extra interior nodes.
 
 ### 3. Build the scope (lazy)
 
@@ -197,7 +201,7 @@ Every id in `node_ids` and `link_ids` is a plain integer.
 ## Pitfalls
 
 * **Auto-build threshold.** The scipy `GMNSGraph` is built on the first scope call and cached on the network. On networks above 50k nodes that first call logs an INFO notice (`auto-building graph index over N nodes`) because the build can take a few seconds. Pre-build with `net.build_indexes(graph=True)` to control timing, or raise the bar with `NETSTEAD_AUTO_INDEX_THRESHOLD=200000`.
-* **scipy is in `[graph]`.** On a pure `pip install netstead` the first scope call raises `ImportError: netstead.graph requires the [graph] extra: pip install 'netstead[graph]'`.
+* **scipy is in `[graph]`.** On an install without that extra, the first scope call raises `ImportError: netstead.graph requires the [graph] extra: pip install 'netstead[graph]'`.
 * **`path_between=True` is O(seeds²)** in shortest-path calls. For 100s of seeds, prefer an attribute scope (`from_zone`) or the generic [bounding-box scope](https://e-lo.github.io/netstead/corral/cookbook/scope-bbox/), or build the graph index first.
 * **Spatial scope (`from_point`, `from_link(spatial_buffer_m=…)`, `buffer_spatial`) needs an inline `geometry` column on links, and the `_m` parameters are in the geometry column's CRS units** — degrees on an EPSG:4326 network, not metres. Leavenworth carries geometry in a separate `geometry` table via `link.geometry_id`, so `from_point` / `from_link(spatial_buffer_m=…)` raise `ScopeError` and `buffer_spatial` is a no-op. `netstead.semantics.assemble_link_geometry(net)` resolves each link's shape into a `(link_id, geometry, source)` table, but nothing in netstead writes that back onto `link.geometry` for you. Network buffers (`buffer_network`, `from_link(network_buffer=…)`) work straight off the FK graph — no geometry needed.
 

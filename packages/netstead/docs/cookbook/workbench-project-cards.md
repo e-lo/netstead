@@ -28,7 +28,7 @@ uv run netstead app
 ```
 
 An installed plugin is enabled: there is nothing to switch on. **Settings → Plugins** lists *Project cards* as
-loaded, with its version and the plugin API it needs (1.7). If it shows an error instead, the rest of the Workbench
+loaded, with its version and the plugin API it needs (1.11). If it shows an error instead, the rest of the Workbench
 still runs (see [Write a Workbench plugin](workbench-plugins.md#startup-outcomes)).
 
 ## Step-by-step
@@ -65,8 +65,8 @@ still runs (see [Write a Workbench plugin](workbench-plugins.md#startup-outcomes
    any preview. If the selection changes while a Property change or Deletion form is open, the form says it is out
    of date and **Preview** and **Add to card** wait until you press **Reload form**, which reads it again for the
    new selection.
-6. **Watch the badge.** The **Cards** tab shows the number of uncommitted changes with a dirty dot; its
-   workspace tab shows the dot. The draft belongs to the network: switch networks and the panel shows that network's
+6. **Watch the badge.** The **Cards** rail icon shows the number of uncommitted changes in an orange pill; its
+   workspace tab shows it too. The draft belongs to the network: switch networks and the panel shows that network's
    draft.
 7. **Commit.** Under **Commit**, give the card a **Project name**, optional **Tags** (comma separated) and a
    **Card file** inside `io.allowed_roots`, then press **Commit…**. The dialog shows the network's live edit
@@ -96,7 +96,7 @@ mode, closing its form and any preview.
    step 1), or describe them in the mode's own box and press **Select** (core's natural-language selection), or
    pick a saved selection and
    press **Use saved**. The mode shows a live count ("3 links selected."); **Use these 3 links** opens the form. A
-   selection that is not resolved yet (an ambiguous anchor) must be pinned in the **Selection** panel first.
+   selection that is not resolved yet (an ambiguous anchor) must be pinned in the **Find** pane first.
 3. **Details:** the same form as step 3 above, prefilled from the selection.
 4. **Add:** **Preview** shows the change on a copy; **Add to card** adds it to the draft. Then **Add another
    change** starts again at **Type**, or **Done** leaves the mode; commit as in step 7.
@@ -127,7 +127,7 @@ undo refuses when the network's newest edit is one you made yourself: undo that 
 A **catalog** is a folder of existing ProjectCard files you check against the open network, preview and apply —
 distinct from the draft you build above.
 
-- **Open a catalog.** In the **Cards** tab's **Catalog** section, give a folder path (inside `io.allowed_roots`)
+- **Open a catalog.** In the **Cards** pane's **Catalog** section, give a folder path (inside `io.allowed_roots`)
   and press **Open**, or set `[plugins.project_cards] catalog_dir` so it opens automatically when the session
   starts (see the [Settings reference](../reference/settings.md)). The folder is
   scanned non-recursively, plus one level of sub-folders, for `.yml` / `.yaml` / `.json` card files; files that
@@ -158,7 +158,7 @@ distinct from the draft you build above.
   **Cards catalog** table (listed under "Plugins" in the table rail): one row per card with `card_id`, `project`,
   `tags`, `change_count`, `change_types`, `fits`, `reason`, `links_targeted` and `modified`. Sort it by any column
   and filter it with the column funnels (**any of** on `tags` picks the cards with a tag); clicking a row brings the
-  Cards tab forward with that card marked. The table follows the catalog: a rescan, a check or a file action reads
+  Cards pane forward with that card marked. The table follows the catalog: a rescan, a check or a file action reads
   it again.
 - **Preview on the map** (the magnifier) shows every change of the card on a copy of the network (as in step 4
   above), highlights the links it targets and zooms the map to them, so you can see what it touches before committing
@@ -241,7 +241,8 @@ view as JSON.
 From Python: `project_cards.open_catalog(path)`, `project_cards.refresh_catalog()`, `project_cards.check_card
 (card_id)`, `project_cards.preview_card(card_id)`, `project_cards.apply_card(card_id, existing_value_conflict=
 ..., ignore_missing=...)` and `project_cards.session_summary()` — see [From Python](#from-python) below for the
-Action names. Needs Host API 1.7 (`host.readable`, `host.list_dir`, `host.history`).
+Action names. The catalog uses Host API 1.7 (`host.readable`, `host.list_dir`, `host.history`); the plugin as a whole
+needs 1.11.
 
 ### Import a card
 
@@ -269,6 +270,9 @@ Import refuses:
 - **A deletion that doesn't select by id** (`model_link_id` / `model_node_id`).
 
 ## Make a card from changes
+
+![Make a card: the ticked change, the card's fields, the check and where to write it](../assets/screenshots/workbench-09-make-card.png){ .screenshot }
+*The Make a card dialog, opened from the Changes pane with one change ticked.*
 
 Edit the network as usual (Details, the table, a fix), then open **Changes**, tick the changes and press **Make a
 card…** (the cards icon). The dialog has four steps, each with an ⓘ for help:
@@ -386,6 +390,7 @@ copied lines import from `netstead_project_cards.actions`:
 | `project_cards.preview` (`PreviewChange`) | Preview a change on a copy of the network. |
 | `project_cards.close_preview` (`ClosePreview`) | Close the preview. |
 | `project_cards.commit` (`CommitCard`) | Write the draft as a card file and start a new draft. |
+| `project_cards.card_from_changes` (`CardFromChanges`) | Make a card from the Changes pane's changes (`seqs`) and write it to a folder, or return its YAML to download or copy. |
 | `project_cards.import` (`ImportCard`) | Apply a card or edit log to the draft, all or nothing. |
 | `project_cards.edit_card` (`EditCard`) | Load a catalog card into the draft to edit it, remembering its file. |
 | `project_cards.open_catalog` (`OpenCatalog`) | Open a folder of card files as the catalog. |
@@ -456,7 +461,8 @@ app.dispatch(ImportCard(path="cards/edit-log.yaml"))
 Over HTTP, `POST /api/actions` takes the same Actions as JSON (`{"type": "project_cards.add_change", ...}`). The
 panel also reads routes: `GET /api/plugins/project_cards/form` (the form for a change type on the selection),
 `GET /api/plugins/project_cards/commit-check` (the warnings, problems and YAML the commit dialog shows), `/catalog`
-(the open catalog), `/card` (the Inspect view) and `/summary.txt`. All only read.
+(the open catalog), `/card` (the Inspect view), `/summary.txt`, and `POST /api/plugins/project_cards/from-changes`
+(the **Make a card…** dialog's rows, problems and YAML for the ticked changes). All only read.
 
 The library behind the Actions is usable on its own: `DraftCard` builds a card from the change model and writes it
 with `to_yaml()`, `read_card_file` reads one back, and `netstead_project_cards.validate.card_problems` runs
@@ -473,11 +479,14 @@ plugins = ["project_cards"]
 ```
 
 `plugins` is the opt-in. With a model on this machine (Ollama), the default `compact_tools = "auto"` gives it a smaller
-set of tools. That set includes adding, undoing and previewing a change and closing the preview, but not committing
-or importing, which need a file path. To draft those with a local model as well, set `compact_tools = "off"`.
+set of tools. That set includes adding, undoing, removing and previewing a change, closing the preview, and
+previewing and editing a catalog card, but not committing, importing or making a card from changes, which need a file
+path or a destination. To draft those with a local model as well, set `compact_tools = "off"`.
 
-Every `project_cards` Action changes a network, opens or closes a preview, or writes a file, so the assistant
-drafts each one for you to approve. Nothing runs until you do. A drafted change made while a preview was open is
+The Actions that change a network, open or close a preview, or write a card are drafted for you to approve; nothing
+runs until you do. Opening, refreshing and checking the catalog and the session summary only read, so they run at
+once. The assistant is never offered `apply_card` or the catalog file Actions (rename, duplicate, delete, restore,
+edit metadata). A drafted change made while a preview was open is
 refused as stale if the previewed network has changed since.
 
 ## Pitfalls
@@ -502,7 +511,7 @@ refused as stale if the previewed network has changed since.
 
 ## See also
 
-- [Explore in the Workbench](workbench.md): selection, edits, the Changes tab, saving.
+- [Explore in the Workbench](workbench.md): selection, edits, the Changes pane, saving.
 - [Write a Workbench plugin](workbench-plugins.md): the plugin API this plugin is built on.
 - [Triage and fix findings](fix-findings.md): the offline report's edit log.
 - [projectcard](https://github.com/network-wrangler/projectcard): the ProjectCard schema and validator.

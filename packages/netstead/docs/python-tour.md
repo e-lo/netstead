@@ -17,7 +17,7 @@ You'll work through the bundled Leavenworth, WA network in one notebook session 
 4. A simplify-geometry edit, rendered as a before/after diff (then rolled back).
 5. A scoped subgraph around a single node, rendered side-by-side with the original.
 
-Total runtime: under two minutes on a laptop. The fixture ships inside the `netstead` wheel (the CSV flavour is about 140 KB).
+Total runtime: under two minutes on a laptop. The fixture ships inside the `netstead` wheel (the CSV flavor is about 140 KB).
 
 ## Prerequisites
 

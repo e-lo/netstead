@@ -1,20 +1,20 @@
 <!--
 Site-wide abbreviations. Auto-appended to every markdown page by the
-pymdownx.snippets plugin (see mkdocs.yml). Combined with
+pymdownx.snippets extension (see mkdocs.yml, which Zensical reads). Combined with
 content.tooltips, this makes every acronym in every page show a
 hover-tooltip explanation — no per-page work required.
 
-Add new entries here, alphabetised. The glossary page is the canonical
+Add new entries here, alphabetized. The glossary page is the canonical
 long-form reference; abbreviations here are the discovery surface.
 -->
 
 *[ABC]: Abstract Base Class
 *[API]: Application Programming Interface
 *[BFS]: Breadth-First Search
-*[CRS]: Coordinate Reference System
-*[CSV]: Comma-Separated Values
 *[CI]: Continuous Integration
 *[CLI]: Command-Line Interface
+*[CRS]: Coordinate Reference System
+*[CSV]: Comma-Separated Values
 *[CTA]: Call To Action
 *[DAG]: Directed Acyclic Graph
 *[DDL]: Data Definition Language
@@ -29,6 +29,7 @@ long-form reference; abbreviations here are the discovery surface.
 *[HTTP]: HyperText Transfer Protocol
 *[IA]: Information Architecture
 *[JSON]: JavaScript Object Notation
+*[LLM]: Large Language Model
 *[LOC]: Lines Of Code
 *[LOS]: Level Of Service
 *[MCP]: Model Context Protocol — the open standard Claude and other AI agents use to discover and call external tools

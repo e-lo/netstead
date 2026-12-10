@@ -117,8 +117,9 @@ Otherwise, pull the default, Qwen 3 4B (`qwen3:4b`). Any one of these does the s
     uv run netstead llm pull qwen3:4b
     ```
 
-- In the Workbench: open **Models…**. On the Ollama row, choose a model and click
-  **Pull qwen3:4b**. Progress shows in the **Jobs** panel, where you can cancel it. When the pull
+- In the Workbench: the first-run setup wizard's **AI** step recommends a model that fits this computer's memory
+  and pulls it. Or open **Models…** (in the robot icon's picker). On the Ollama row, choose a model and click
+  **Pull qwen3:4b**. Progress shows under the **Jobs** button in the header, where you can cancel it. When the pull
   finishes, the model appears in the picker. With models already installed, use
   **Pull another model**.
 
@@ -145,9 +146,10 @@ bound to this machine (the default, `127.0.0.1`). Otherwise, pull from a termina
 ## Use it in the Workbench
 
 1. Start the Workbench: `uv run netstead app ./my-network`.
-2. Choose **Ollama (local)** in the provider picker next to the utterance box, then pick a model.
+2. Click the robot icon in the header, choose **Ollama (local)** as the provider, then pick a model.
    The picker lists the models Ollama has installed, and starts on the model selections will use.
    If that isn't the default because the default isn't installed, hovering over the model says so.
+   The robot turns green when Ollama is running and the model is installed.
 3. That choice applies to this session. Click **Make default** to save it to your user config.
 
 Common requests ("Cedar St between Central Ave and Price Ave", "all residential links") are answered by the

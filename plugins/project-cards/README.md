@@ -11,8 +11,8 @@
 (the cookbook page: the panel, import, provenance, `ignore_missing`, Python and the assistant, known limits).
 
 **In the Workbench** (`netstead app`): select links, then right-click **New change ▸ Property change** or
-**Deletion** (**Addition** is in the command palette). The **Card** dock panel shows a form prefilled from the
-selection; **Preview** shows the change on a copy of the network, **Add to card** applies it and adds it to the
+**Deletion** (**Addition** is in the command palette). The **Cards** pane (its icon on the Workbench's left rail)
+shows a form prefilled from the selection; **Preview** shows the change on a copy of the network, **Add to card** applies it and adds it to the
 network's draft card (badged with its count of uncommitted changes), and **Undo last change** takes it back.
 **Commit…** shows the live edit warnings (confirmed with **Commit anyway**) and the card's YAML, then writes the card
 atomically inside `io.allowed_roots`. **Import** applies a card, or the offline report's edit log, all or nothing.
@@ -28,7 +28,7 @@ description run through core's natural-language **Select**, or a saved selection
 **Use these N links**, then fill in the form, **Preview** and **Add to card**. It dispatches the same Actions
 (`project_cards.preview`, `project_cards.add_change`) as the right-click entry point, which stays.
 
-The **Cards** panel has four sections, in order: **Catalog** (open a folder of cards; each card's row is a fit icon
+The **Cards** pane has four sections, in order: **Catalog** (open a folder of cards; each card's row is a fit icon
 against the network the heading names, a green check (compatible), a red X (incompatible: click it for the reasons) or a
 gray dash (not checked: click it to check), then the project name with its tags beneath, then two icon buttons,
 **Inspect details** and **Preview on the map**, a magnifier; files that are not cards are listed under "Not cards"), **Draft** (the compose, draft and commit UI above), **This session** (what the
@@ -41,8 +41,7 @@ are re-applied, so the network ends as if it had never been made), **Edit…** r
 and **Commit…** offers **Save over <file>** or **Save as new file**.
 
 The panel's actions are icon buttons (hover for the name). **Inspect details** opens a catalog card's details in the
-Workbench's right-hand Details panel (`wb.showDetails`, Host API 1.10; on an older Workbench, at the top of the Cards
-panel), which shows one thing at a time: a link clicked on the map replaces them, and the panel's × or Escape closes
+Workbench's right-hand Details panel (`wb.showDetails`, Host API 1.10), which shows one thing at a time: a link clicked on the map replaces them, and the panel's × or Escape closes
 them. They show its fit in full (every reason and warning), its fields, its actions and its changes. Double-click a field (or focus it
 and press Enter) to edit it; Enter or Cmd/Ctrl+Enter saves, Escape cancels, leaving the field saves. **Project name**,
 **Tags**, **Prerequisites**, **Corequisites** and **Conflicts** are saved with `project_cards.update_card_meta`;
@@ -57,6 +56,12 @@ editable (their tooltip says why) and Duplicate and Delete are not offered.
 (existing → set or change) and whether it applies to the open network. Clicking a change highlights its links on
 the map and zooms to them (`wb.highlight({links, zoom: true})`, Host API 1.10), and
 **YAML** shows the card's text. Nothing changes.
+
+**Make a card from changes**: edit the network as usual (Details, the table, a fix), tick changes in the
+Workbench's **Changes** pane and press **Make a card…** (`wb.registerCardMaker`, Host API 1.11). A four-step dialog
+(**Changes**, **About the card**, **Check**, **Where**) writes the card to a catalog folder, or downloads or copies its
+YAML (`project_cards.card_from_changes`); the changes then read "In a card: <file>" in the Changes pane
+(`host.mark_in_card`).
 
 The library the Workbench pieces build on:
 
@@ -85,29 +90,30 @@ the plugin's history for the session.
 **Actions** (`netstead_project_cards.actions`):
 
 - `project_cards.add_change`, `project_cards.undo_change`, `project_cards.remove_change`, `project_cards.commit`,
-  `project_cards.import`, `project_cards.edit_card`,
+  `project_cards.card_from_changes`, `project_cards.import`, `project_cards.edit_card`,
   `project_cards.preview`, `project_cards.close_preview`, `project_cards.open_catalog`,
   `project_cards.refresh_catalog`, `project_cards.check_card`, `project_cards.preview_card`,
   `project_cards.apply_card`, `project_cards.rename_card`, `project_cards.duplicate_card`,
   `project_cards.delete_card`, `project_cards.restore_card`, `project_cards.update_card_meta`,
   `project_cards.session_summary`.
 - Usable from Python (`app.do(...)`), over HTTP (`/api/actions`), from the command palette, and by the assistant: opt
-  in with `assistant.plugins`. A local model is offered every Action except commit and import (which need a path)
-  unless `assistant.compact_tools = "off"`. The catalog file Actions (rename, duplicate, delete, restore, update
+  in with `assistant.plugins`. A local model is offered every Action except commit, import and card_from_changes (which need
+  a path or a destination) unless `assistant.compact_tools = "off"`. The catalog file Actions (rename, duplicate, delete, restore, update
   metadata) and `apply_card` are never offered to the assistant.
 
 **Routes** (read-only, for the panel): `GET /api/plugins/project_cards/form`, `/commit-check`, `/catalog` (the open
 catalog, checking unchecked cards a few at a time), `/card` (the Inspect view of a catalog card, `card_id=`, or of
 the draft, `draft=true`: its changes with their targets and check, and the card's text, read through
-`host.readable`) and `/summary.txt`.
+`host.readable`) and `/summary.txt`; `POST /api/plugins/project_cards/from-changes` builds the **Make a card…**
+dialog's rows, problems and YAML without writing anything.
 
 **Settings** (`[plugins.project_cards]`): `catalog_dir`, a folder inside `io.allowed_roots` opened as the catalog when
 the session starts; `enable_apply` (default `false`), which turns on applying catalog cards to a network
 (`project_cards.apply_card` and the panel's **Apply…**). Off, `apply_card` is refused with "applying cards is turned
 off (plugins.project_cards.enable_apply)" and the panel offers no Apply.
 
-Needs Host API 1.8 (`host.readable`, `host.list_dir`, `host.history`; `host.register_table` for the catalog
-table).
+Needs Host API 1.11 (`host.readable`, `host.list_dir`, `host.history`; `host.register_table` for the catalog
+table; `host.edit_changes`, `host.mark_in_card` and `wb.registerCardMaker` for cards from changes).
 
 **The catalog as a table**: the catalog is also the table view's read-only `cards_catalog` table (under "Plugins"
 in the table rail; **Show as table** in the Catalog section opens it): `card_id`, `project`, `tags` (a comma list,
