@@ -11,20 +11,21 @@
 # What it does NOT ship:
 #   - Your network data. Mount it at /data, point --config at it.
 #   - TLS termination. Put this behind your own reverse proxy.
-#   - Auth secrets. Pass via env or mounted config.
+#   - Auth secrets. Put the bearer token in the mounted config
+#     (auth.token); the server does not read it from the environment.
 #
-# Run:
-#   docker run --rm -p 8000:8000 \
+# Build and run with Podman (docker takes the same arguments). No
+# prebuilt image is published; build it from the REPO ROOT, since the
+# build needs both packages/corral and packages/netstead:
+#
+#   podman build -f packages/netstead/Dockerfile -t netstead-server .
+#   podman run --rm -p 8000:8000 \
 #       -v $(pwd)/config.yml:/etc/netstead/config.yml:ro \
 #       -v $(pwd)/data:/data:ro \
-#       ghcr.io/e-lo/netstead:latest
+#       localhost/netstead-server
 #
-# Compose example: docker-compose.example.yml (next to this file).
-#
-# Build context: this file is in packages/netstead/ but the build needs
-# both packages/corral and packages/netstead (workspace install). CI
-# builds with `docker build -f packages/netstead/Dockerfile .` from the
-# REPO ROOT so both subtrees are in scope.
+# Compose example: docker-compose.example.yml (next to this file); it
+# runs with `podman compose` or `docker compose`.
 
 FROM python:3.13-slim AS builder
 

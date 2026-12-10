@@ -1,7 +1,8 @@
 # Example docker-compose for self-hosting the netstead HTTP server.
 #
 # Copy this file to docker-compose.yml in your deployment directory,
-# adjust the volume paths + config + secrets, and `docker compose up -d`.
+# adjust the volume paths + config + secrets, and run
+# `podman compose up -d` (or `docker compose up -d`).
 #
 # This is an EXAMPLE — we don't ship a "blessed" compose config.
 # You're expected to put netstead behind your own reverse proxy
@@ -10,12 +11,14 @@
 
 services:
   netstead-server:
-    image: ghcr.io/e-lo/netstead:latest
-    # If you build locally instead of pulling from ghcr.io:
-    #
-    # build:
-    #   context: ../..               # repo root — Dockerfile needs both packages/
-    #   dockerfile: packages/netstead/Dockerfile
+    # No prebuilt image is published: compose builds it. `context` must
+    # be the netstead repo root (the build needs both packages/); ../..
+    # is right when this file sits in packages/netstead. Point it at
+    # your checkout if you copy the file elsewhere.
+    image: localhost/netstead-server
+    build:
+      context: ../..
+      dockerfile: packages/netstead/Dockerfile
     container_name: netstead-server
     restart: unless-stopped
 
