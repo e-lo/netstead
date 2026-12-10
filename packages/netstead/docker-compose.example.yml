@@ -33,12 +33,15 @@ services:
       # under /data (matches whatever you mount here).
       - ./data:/data:ro
 
+    # The bearer token lives in config.yml, not in the environment:
+    #
+    #   auth:
+    #     kind: bearer
+    #     token: <a long random value>
+    #
+    # The server refuses to start with kind=bearer and no token. Keep
+    # config.yml out of git and rotate the token periodically.
     environment:
-      # Bearer token for the default auth backend. Use a strong value
-      # and rotate periodically. Read from a .env file (see below)
-      # rather than checking secrets into compose YAML.
-      CORRAL_API_BEARER_TOKEN: ${CORRAL_API_BEARER_TOKEN}
-
       # Auto-approve any cost-model-gated operations. Required for
       # the server: human-in-the-loop approval prompts don't make
       # sense over HTTP. The HTTP routes that touch gated ops
