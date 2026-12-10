@@ -31,6 +31,9 @@ correction comes in, add it here in the same PR. Layout and editing design: [202
   | `sparkles` | Ask AI |
   | `gear` | settings |
   | `life-buoy` | help (the docs) |
+  | `arrow-right` | next step (the tour) |
+  | `mouse-pointer-click` | Show me: do this step for me |
+  | `skip-forward` | skip (setup, the tour) |
 
 - **Status is a small icon with a tooltip**, not a pill or badge with words: green check, red X (click for
   details), gray dash for not checked.

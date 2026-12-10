@@ -126,6 +126,8 @@ Otherwise, pull the default, Qwen 3 4B (`qwen3:4b`). Any one of these does the s
 |---|---|---|
 | `qwen3:4b` (default) | about 2.5 GB | Most laptops. Enough for one selection at a time. |
 | `qwen3:8b` | about 5.2 GB | When `qwen3:4b` keeps misreading your phrases, and you have the memory to spare. Slower. |
+| `qwen3:14b` | about 9.3 GB | When `qwen3:8b` is still not accurate enough and the computer has plenty of memory. Slower. |
+| `qwen3:32b` | about 20 GB | Only on a workstation with a lot of memory. Slowest. |
 | `qwen2.5:7b` | about 4.7 GB | If you already have it installed, it works: no need to pull another model. |
 
 Sizes are the download sizes listed on [ollama.com/library/qwen3](https://ollama.com/library/qwen3)

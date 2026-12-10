@@ -37,7 +37,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pyarrow as pa
@@ -113,6 +113,9 @@ from .plugins.spec import HOST_API, WorkbenchPlugin, api_compatible, problems
 from .redact import describe_error, scrub
 from .registry import NetworkHandle, NetworkRegistry, PluginTables, as_pandas, derived_copy
 from .selection import payload_keeping_links, selection_payload, unparsed_payload
+
+if TYPE_CHECKING:
+    from netstead.setup.tour import TourRun
 
 __all__ = [
     "DEFAULT_STYLE",
@@ -452,6 +455,8 @@ class Session:
         self._plugin_mounts: dict[str, tuple[Any, Path | None]] = {}
         #: One status per plugin seen at startup: loaded, disabled, incompatible or error (with the reason).
         self.plugin_status: list[PluginStatus] = []
+        #: The click tour's copy of the sample, while the tour runs on it here (``/api/setup/tour/*``).
+        self.tour: TourRun | None = None
         self._install_plugins(plugins)
         from .assistant.core import Assistant  # deferred: the assistant package imports this module
         from .assistant.tools import warn_allowlist
@@ -534,6 +539,30 @@ class Session:
                 self._parser, self._parser_registry = None, None
             else:
                 self._parser_registry = self.llm
+
+    def allow_root(self, path: str | Path) -> None:
+        """Add ``path`` to ``io.allowed_roots`` for this session only (never saved).
+
+        For the server's own folders (the click tour's temporary copy). The Action API never widens the roots:
+        ``set_setting`` refuses ``io.allowed_roots`` at every scope.
+        """
+        root = str(Path(path).resolve())
+        with self._lock:
+            roots = [str(r) for r in allowed_roots(self.settings)]
+            if root not in roots:
+                self._reload_overrides({**self._overrides, "io.allowed_roots": [*roots, root]})
+
+    def forget_root(self, path: str | Path) -> None:
+        """Take back a root :meth:`allow_root` added (a no-op for any other path)."""
+        root = str(Path(path).resolve())
+        with self._lock:
+            roots = self._overrides.get("io.allowed_roots")
+            if isinstance(roots, list) and root in roots:
+                self._reload_overrides({**self._overrides, "io.allowed_roots": [r for r in roots if r != root]})
+
+    def _reload_overrides(self, overrides: dict[str, Any]) -> None:
+        self.loaded = load_settings(project_dir=self.project_dir, overrides=overrides, environ=self._environ)
+        self._overrides = overrides
 
     def _build_llm(self) -> ProviderRegistry:
         return build_registry(

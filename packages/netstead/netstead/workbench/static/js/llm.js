@@ -41,6 +41,7 @@ let modelMissing = false; // the chosen local model is not installed (set by ren
 let writing = 0;          // this tab's own provider/model writes in flight (its picks are the truth until they land)
 let shownKey = null;      // the provider|model pair last drawn (see selectionChange)
 let onSelected = null;    // called when the chosen pair changes, however it changed: the Assistant re-reads its status
+let waiting = null;       // what setup waits on ({text, onClick}; setup.js): the robot's tooltip says it, a click resumes setup
 const pulling = new Set(); // Ollama models this tab asked to pull, until that model's own pull job ends
 // "Pull {model} (Ollama)" (see routes/llm.py:_pull_label); used to recover the model id from a job event.
 const PULL_JOB_LABEL = /^Pull (.+) \(Ollama\)$/;
@@ -175,7 +176,8 @@ async function renderPicker() {
 // also carries the privacy note. The text is the button's accessible name too.
 function syncButtonTip(current, provider) {
   const row = provider === "stub" ? null : current || providerRow(provider);
-  const status = llmStatus({ provider, row, model: $("nl-model").value, modelMissing, privacy: row ? privacyNote(row) : "Nothing leaves this machine." });
+  const status = llmStatus({ provider, row, model: $("nl-model").value, modelMissing,
+    privacy: row ? privacyNote(row) : "Nothing leaves this machine.", waiting: waiting && waiting.text });
   const btn = $("nl-btn");
   btn.dataset.tip = status.text;
   btn.setAttribute("aria-label", status.text);
@@ -184,6 +186,13 @@ function syncButtonTip(current, provider) {
 }
 
 function pickerIsOpen() { return !$("nl-picker").hidden; }
+
+// While setup waits on someone (IT, a key), the robot's tooltip says so and a click resumes setup instead of opening
+// the picker. `text` null clears it.
+export function setLLMWaiting(text, onClick = null) {
+  waiting = text ? { text, onClick } : null;
+  if (llm) syncButtonTip(providerRow(llm.selected.provider), llm.selected.provider);
+}
 
 function setPicker(open, { refocus = false } = {}) {
   $("nl-picker").hidden = !open;
@@ -419,22 +428,28 @@ async function recheckOllama() {
   }
 }
 
-async function pullModel(help) {
-  const model = help.querySelector(".pull-model").value;
-  const choice = pullChoices(providerRow("ollama")).find(c => c.id === model);
-  const size = gb(choice && choice.size_gb);
-  if (!confirm(`Download ${model} (${size}) into Ollama on this machine? Progress shows under Jobs.`)) return;
-  const button = help.querySelector('button[data-act="pull"]');
-  button.disabled = true;
+// Ask before downloading `model` (sizeGb from the catalog, or null), then start its pull job; progress shows under
+// Jobs. Resolves true when the job started. Also used by the setup wizard (setup.js).
+export async function startPull(model, sizeGb) {
+  if (!confirm(`Download ${model} (${gb(sizeGb)}) into Ollama on this machine? Progress shows under Jobs.`)) return false;
   pulling.add(model);
   try {
     await sendJSON("POST", "/api/llm/ollama/pull", { model }, SECRETS);
     openJobsPanel();
+    return true;
   } catch (e) {
     pulling.delete(model);
-    button.disabled = false;
     report(e);
+    return false;
   }
+}
+
+async function pullModel(help) {
+  const model = help.querySelector(".pull-model").value;
+  const choice = pullChoices(providerRow("ollama")).find(c => c.id === model);
+  const button = help.querySelector('button[data-act="pull"]');
+  button.disabled = true;
+  if (!(await startPull(model, choice ? choice.size_gb : null))) button.disabled = false;
 }
 
 function onHelpClick(button) {
@@ -546,29 +561,29 @@ async function onQualityChange(el) {
   }
 }
 
-function openKeyForm(tr) {
-  const provider = tr.dataset.provider;
-  const row = tr.nextElementSibling;
-  const cell = row.firstElementChild;
+// The write-only key entry for `provider`, drawn into `cell`: Save sends the key once and clears the field first;
+// Cancel or Escape calls onClose. onSaved gets the status snapshot. Also used by the setup wizard (setup.js).
+export function renderKeyForm(cell, provider, { onClose = () => {}, onSaved = () => {} } = {}) {
   cell.innerHTML =
     // Password-manager opt-outs: an API key is not a site login and must not be saved or autofilled.
     '<div class="row"><input type="password" class="kval grow" autocomplete="new-password" spellcheck="false" ' +
     'data-1p-ignore data-lpignore="true" data-bwignore ' +
     `placeholder="Paste API key" aria-label="API key for ${esc(provider)}">` +
     '<button class="mini ksave">Save</button><button class="mini ghost kcancel">Cancel</button></div>';
-  row.hidden = false;
   const input = cell.querySelector(".kval");
   const close = () => {
     input.value = "";
     cell.innerHTML = "";
-    row.hidden = true;
+    onClose();
   };
   const save = async () => {
     const key = input.value.trim();
     close(); // clear and drop the field before the request is even sent
     if (!key) return;
     try {
-      onLLMEvent(await sendJSON("PUT", `/api/llm/keys/${encodeURIComponent(provider)}`, { key }, SECRETS));
+      const snapshot = await sendJSON("PUT", `/api/llm/keys/${encodeURIComponent(provider)}`, { key }, SECRETS);
+      onLLMEvent(snapshot);
+      onSaved(snapshot);
     } catch (e) {
       report(e);
     }
@@ -577,9 +592,17 @@ function openKeyForm(tr) {
   cell.querySelector(".kcancel").onclick = close;
   input.onkeydown = e => {
     if (e.key === "Enter") save();
-    else if (e.key === "Escape") { e.stopPropagation(); close(); } // close the key form, not the Settings dialog
+    // Close the key form only: stopPropagation keeps it from the Settings dialog, preventDefault from the setup
+    // wizard's <dialog> (its cancel) and a running tour.
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
   };
   input.focus();
+}
+
+function openKeyForm(tr) {
+  const row = tr.nextElementSibling;
+  row.hidden = false;
+  renderKeyForm(row.firstElementChild, tr.dataset.provider, { onClose: () => { row.hidden = true; } });
 }
 
 async function removeKey(tr) {
@@ -592,22 +615,28 @@ async function removeKey(tr) {
   }
 }
 
+// Test connection: {ok, message, answered}, never thrown (answered is false when the request itself failed). Also used
+// by the setup wizard (setup.js).
+export async function testConnection(provider, model = null) {
+  try {
+    const r = await sendJSON("POST", "/api/llm/test", { provider, model }, SECRETS);
+    const missing = r.catalog_missing && r.catalog_missing.length ? ` Not served here: ${r.catalog_missing.join(", ")}.` : "";
+    return { ok: r.ok, message: r.message + missing, answered: true };
+  } catch (e) {
+    return { ok: false, message: e.message, answered: false };
+  }
+}
+
 async function testProvider(tr) {
   const provider = tr.dataset.provider;
   const cell = tr.querySelector(".st");
   cell.textContent = "testing…";
   cell.className = "st";
   const model = llm.selected.provider === provider ? llm.selected.model : null;
-  try {
-    const r = await sendJSON("POST", "/api/llm/test", { provider, model }, SECRETS);
-    const missing = r.catalog_missing && r.catalog_missing.length ? ` Not served here: ${r.catalog_missing.join(", ")}.` : "";
-    cell.textContent = r.message + missing;
-    cell.className = `st ${r.ok ? "ok" : "fail"}`;
-    if (!r.ok) tr.querySelector(".dot").className = "dot warn";
-  } catch (e) {
-    cell.textContent = e.message;
-    cell.className = "st fail";
-  }
+  const r = await testConnection(provider, model);
+  cell.textContent = r.message;
+  cell.className = `st ${r.ok ? "ok" : "fail"}`;
+  if (!r.ok && r.answered) tr.querySelector(".dot").className = "dot warn";
 }
 
 // The header wraps to more rows on narrower windows; floating panels read --header-h to sit below it.
@@ -621,7 +650,7 @@ function trackHeaderHeight() {
 
 export function wireLLM() {
   trackHeaderHeight();
-  $("nl-btn").onclick = () => setPicker(!pickerIsOpen());
+  $("nl-btn").onclick = () => (waiting && waiting.onClick ? waiting.onClick() : setPicker(!pickerIsOpen()));
   $("nl-wrap").onkeydown = e => { if (e.key === "Escape" && pickerIsOpen()) { e.preventDefault(); setPicker(false, { refocus: true }); } };
   document.addEventListener("pointerdown", e => { if (pickerIsOpen() && !e.target.closest("#nl-wrap")) setPicker(false); });
   $("nl-provider").onchange = e => onProviderChange(e.target.value);

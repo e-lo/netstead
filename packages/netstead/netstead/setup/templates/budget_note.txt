@@ -1,0 +1,30 @@
+Subject: Request to approve an AI API key for netstead
+
+Hello,
+
+I would like to use a cloud AI service with netstead, a transportation network
+tool. This needs an API key, and usage is billed per request. Here is what that
+would look like.
+
+Provider and model
+  $provider_label, model $model_label ($model_id)
+
+Estimated cost
+  $estimate_line
+  Assumed use: $requests_per_day requests per working day, $workdays_per_month working days a month,
+  about $input_tokens input tokens and $output_tokens output tokens per request.
+  If the real use differs, scale the estimate in proportion.
+  $prices_line
+
+Spending limits in netstead
+  Per request: netstead asks before any request estimated above $$$cost_guard.
+  Monthly: $monthly_line
+
+What is sent to $provider_label
+$sends_lines
+
+What is not sent
+  The network files themselves are not uploaded. The key is never shared
+  with anyone else and is not written into any note or file.
+
+Thank you.

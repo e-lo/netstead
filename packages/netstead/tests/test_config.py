@@ -314,6 +314,7 @@ def test_assistant_settings_defaults():
     assert "open_network" not in a.actions and "close_network" not in a.actions
     assert (a.output_token_limit, a.history_turns, a.remote_token_budget) == (1024, 6, 200_000)
     assert (a.context_max_chars, a.max_turns, a.max_steps) == (12000, 50, 6)
+    assert Settings().llm.allow_remote is True
 
 
 def test_no_assistant_setting_reads_as_a_secret_name():

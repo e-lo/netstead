@@ -2,7 +2,7 @@
 // keyboard focus after a short delay, placed by tipmodel.js from the target's bounding box so it is never clipped by
 // the map, a drawer or the window's edge. It hides on pointer leave, blur, Escape, scroll and press. While shown, the
 // target is described by it (aria-describedby="tip"). Plugins' data-tip buttons get it for free.
-import { $ } from "./dom.js";
+import { $, topLayerHost } from "./dom.js";
 import { placeTip } from "./tipmodel.js";
 
 const DELAY_MS = 300;
@@ -14,6 +14,7 @@ function place() {
   const tip = $("tip");
   if (!target || !target.isConnected || !target.dataset.tip) { hide(); return; }
   tip.textContent = target.dataset.tip;
+  topLayerHost(tip);
   tip.hidden = false;
   tip.style.left = "0px"; tip.style.top = "0px"; // measure at a known origin, then place
   const r = target.getBoundingClientRect(), t = tip.getBoundingClientRect();

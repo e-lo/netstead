@@ -153,6 +153,33 @@ What the rows mean:
 - `fixture:leavenworth` — the bundled network loads (`loaded 339 links from csv fixture`). If this row fails,
   the install itself is broken: reinstall.
 - `env:CORRAL_AUTO_APPROVE` — whether that variable is set. Unset means destructive operations ask first.
+- `ai_ollama_installed`, `ai_ollama_running`, `ai_model_present`, `ai_key_configured`, `ai_keyring` — whether the
+  natural-language features could run here: Ollama on this machine and answering, the recommended model
+  installed, a key stored for a cloud provider, and an OS keyring for keys. These only report: they are always
+  `ok`, never change the exit code, and make no request off this machine.
+
+### 5. Run `netstead setup` (optional)
+
+`netstead setup` is the terminal version of the Workbench's first-run wizard. It prints what this machine can run
+and which local model fits it, asks four questions (what may leave this machine, spending limits for a cloud
+provider, where your networks are and the save format, and the GMNS version), and saves only the answers you
+change. Press Enter to keep a current value. It installs nothing; add a cloud key with `netstead llm set-key`.
+
+```bash
+uv run netstead setup
+```
+
+Two notes help when someone else has to approve the install or the spending:
+
+```bash
+uv run netstead setup --it-note
+uv run netstead setup --budget-note --provider anthropic --model claude-sonnet-5-5
+uv run netstead setup --json
+```
+
+`--it-note` prints a request for IT to install Ollama, `--budget-note` prints a request to a manager to approve an
+API key (it needs `--provider` and `--model`), and `--json` prints the machine probe and recommendation without
+asking anything.
 
 ## Common variations
 
@@ -211,6 +238,9 @@ Typer's `No such command` means the `netstead` on your `PATH` doesn't have that 
 extra is missing (a missing extra gives the `requires the [...] extra` message above). Usually a different,
 older install is first on the `PATH`: `which netstead` shows which one, and `uv run netstead app` runs the one
 in your project environment. `netstead viz` and `netstead select-serve` are aliases of `netstead app`.
+`netstead app --tour` is the tour-only Workbench that Help → Take the click tour starts when a network is open: it
+binds 127.0.0.1, opens a copy of the Leavenworth sample from a temporary folder, and exits (removing that folder)
+about a minute after its browser tab closes.
 
 ### Workbench: the port is already in use
 

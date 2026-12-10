@@ -15,6 +15,9 @@
 #   thinking (optional, Ollama only: the model emits hidden reasoning output, so the adapter sends
 #   "think": false to keep it from exhausting the output budget), size_gb (optional, Ollama only:
 #   approximate download size shown before a pull).
+# Remote models may also set price_in_per_mtok / price_out_per_mtok (USD per million input / output
+#   tokens; omitted where the vendor page was not checked). A provider's prices_checked (ISO date) says when
+#   the vendor's price page was last checked; the first-run budget estimate shows it.
 # Anthropic models may also set: sampling = false (the model rejects temperature, so none is sent),
 #   forced_tools = false (the model rejects a forced tool_choice, so the adapter sends "auto" and names
 #   the tool in the system prompt), effort (output_config.effort: low | medium | high).
@@ -30,6 +33,7 @@ kind = "remote"
 base_url = "https://api.anthropic.com"
 key_env = ["NETSTEAD_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"]
 default_model = "claude-haiku-5-5"
+prices_checked = "2026-10-28"
 
 # Ids, prices and request rules from Anthropic's model migration guide (checked 2026-10-28). All three
 # reject a temperature other than the default; effort "low" keeps their adaptive thinking short, since
@@ -38,6 +42,8 @@ default_model = "claude-haiku-5-5"
 # forced tool call (and then skips thinking).
 [[anthropic.models]]
 id = "claude-haiku-5-5"
+price_in_per_mtok = 0.10
+price_out_per_mtok = 0.50
 label = "Haiku 5.5"
 tier = "fast"
 tools = true
@@ -47,6 +53,8 @@ effort = "low"
 # Sonnet 5.5: $2 / $10. Rejects a forced tool_choice.
 [[anthropic.models]]
 id = "claude-sonnet-5-5"
+price_in_per_mtok = 2
+price_out_per_mtok = 10
 label = "Sonnet 5.5"
 tier = "balanced"
 tools = true
@@ -57,6 +65,8 @@ effort = "low"
 # Opus 5.5: $4 / $20. Rejects a forced tool_choice.
 [[anthropic.models]]
 id = "claude-opus-5-5"
+price_in_per_mtok = 4
+price_out_per_mtok = 20
 label = "Opus 5.5"
 tier = "best"
 tools = true
@@ -173,3 +183,21 @@ tier = "balanced"
 tools = true
 thinking = false
 size_gb = 4.7
+
+# qwen3:14b (9.3GB) and qwen3:32b (20GB): sizes from the Ollama library listing
+# (https://ollama.com/library/qwen3), NOT re-checked live. Verify before a release.
+[[ollama.models]]
+id = "qwen3:14b"
+label = "Qwen 3 14B"
+tier = "balanced"
+tools = true
+thinking = true
+size_gb = 9.3
+
+[[ollama.models]]
+id = "qwen3:32b"
+label = "Qwen 3 32B"
+tier = "best"
+tools = true
+thinking = true
+size_gb = 20

@@ -8,6 +8,38 @@ This file is for the **netstead** package only. The underlying generic engine `c
 
 ### Added
 
+- **`netstead setup` and doctor's AI readiness.** `netstead setup` is the terminal first-run wizard (machine probe,
+  model recommendation, four settings questions saving only what changed, `--it-note`, `--budget-note`, `--json`);
+  `netstead doctor` gains five `ai_*` rows that report Ollama, model, key and keyring status and never fail.
+- **`/api/setup` Workbench routes.** Machine probe with model recommendation, onboarding state (saved only on a
+  loopback bind), and the IT and budget notes the setup wizard shows.
+- **Workbench first-run setup wizard and Help menu.** On first launch a setup dialog (Welcome · AI · Settings · Tour)
+  opens over the start screen: it checks this computer, recommends a local model or helps set up a cloud key or an
+  agency gateway (reusing the Language models panel's key entry, pull and test), shows the IT or budget note with
+  Copy and Save, and saves only the settings that changed. Close keeps your place; Skip doesn't ask again. While setup
+  waits on IT or a key, the robot's tooltip says so and a click resumes it. The life-buoy is now a Help menu:
+  Documentation, Run setup again, Take the click tour.
+- **Running the setup wizard again changes only what you change.** Your model (`[select]`) and "What may leave this
+  computer" stay as they are unless you change the AI step; the allowed folders are shown read-only (change them
+  with `netstead setup`); a refused setting is reported without blocking the others; the click tour's copy never
+  shows up in Recent networks; Escape that closes the key field, the color-ramp popover or Settings no longer also
+  closes the wizard or skips the tour.
+- **Workbench spotlight tour engine and the click tour's steps.** A dimmed overlay with a cut-out around each step's
+  `data-tour` target and a one-line bubble (Next, Show me, Skip; Escape skips). Doing steps finish on the real event
+  (a color-by change, Details opening, a staged edit, validation, a card or an undo). Start it from Help → Take the
+  click tour, or from the setup wizard's Tour step.
+- **The click tour runs on a copy of Leavenworth, never your data.** With nothing open it opens a copy of the sample
+  network from a temporary folder in the same tab, and closes it when the tour ends. With a network open it starts a
+  tour-only Workbench (`netstead app --tour`: 127.0.0.1, a free port, its own copy) in a new tab; your tab is
+  untouched, and that Workbench stops about a minute after its tab closes. Progress is saved, so the tour resumes
+  where you left it. New routes `POST /api/setup/tour/start` and `/api/setup/tour/end` (loopback-only).
+- **`llm.allow_remote` turns cloud providers off, enforced.** When false, the registry refuses to build any provider
+  whose endpoint is not on this machine (`RemoteNotAllowed`), makes no request to one, and marks it unusable in the
+  status rows. New spending settings `assistant.cost_guard_usd` (default 1.0) and `assistant.monthly_cap_usd`, saved and shown in
+  the budget note; nothing enforces them yet. The pull path honors `llm.allow_remote` too.
+- **LLM catalog carries prices and larger Qwen models.** `models.toml` models may set `price_in_per_mtok` /
+  `price_out_per_mtok` (the three Anthropic models do) and providers `prices_checked`; `qwen3:14b` and `qwen3:32b` join
+  the Ollama list.
 - **A sample ProjectCard catalog for the bundled Leavenworth network.** `netstead/fixtures/leavenworth/cards/` holds
   nine small cards written against the network's real ids: a road diet, a speed reduction, bike lanes, a Segment with
   its `netstead.resolved[i]` provenance note, OpenStreetMap ids (`osm_link_id`, `osm_node_id`), a closure, an added

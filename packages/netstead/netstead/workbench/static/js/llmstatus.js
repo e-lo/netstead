@@ -14,19 +14,21 @@ function whyUnavailable(row, provider) {
 
 // {state, name, phrase, text}: `row` is the provider's /api/llm/providers row (null for the stub or an unknown
 // provider), `model` the model id shown in the picker, `modelMissing` true when a local provider does not have
-// that model installed, and `privacy` the sentence on what leaves this machine (appended to the tooltip).
-export function llmStatus({ provider, row = null, model = "", modelMissing = false, privacy = "" }) {
+// that model installed, `privacy` the sentence on what leaves this machine, and `waiting` what setup is waiting on
+// (setupmodel.js waitingText), both appended to the tooltip.
+export function llmStatus({ provider, row = null, model = "", modelMissing = false, privacy = "", waiting = null }) {
+  const notes = [privacy, waiting && `${waiting}.`].filter(Boolean).join(" ");
   if (provider === "stub") {
     const name = "Offline (pattern)";
-    return finish("offline", name, "offline pattern parser only", privacy);
+    return finish("offline", name, "offline pattern parser only", notes);
   }
   const name = `${row ? row.label : provider}${model ? ` · ${model}` : ""}`;
-  if (!row || !row.usable) return finish("unavailable", name, `not available: ${whyUnavailable(row, provider)}`, privacy);
+  if (!row || !row.usable) return finish("unavailable", name, `not available: ${whyUnavailable(row, provider)}`, notes);
   if (modelMissing) {
     const pull = row.kind === "local" && model ? `; run: ollama pull ${model}` : "";
-    return finish("unavailable", name, `not available: ${model || "the model"} is not installed${pull}`, privacy);
+    return finish("unavailable", name, `not available: ${model || "the model"} is not installed${pull}`, notes);
   }
-  return finish("ready", name, "ready", privacy);
+  return finish("ready", name, "ready", notes);
 }
 
 // Whether the chosen pair differs from the one last shown (`shownKey`, "" or null before any): what the panes that
@@ -37,7 +39,7 @@ export function selectionChange(shownKey, selected) {
   return { key, changed: shownKey != null && key !== shownKey };
 }
 
-function finish(state, name, phrase, privacy) {
-  const text = `Language model: ${name} — ${phrase}.${privacy ? ` ${privacy}` : ""}`;
+function finish(state, name, phrase, notes) {
+  const text = `Language model: ${name} — ${phrase}.${notes ? ` ${notes}` : ""}`;
   return { state, name, phrase, text };
 }

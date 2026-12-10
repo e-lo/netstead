@@ -270,6 +270,8 @@ class LLMSettings(_Section):
     gemini: LLMEndpointSettings = Field(default_factory=LLMEndpointSettings)
     ollama: OllamaSettings = Field(default_factory=OllamaSettings)
     quality: LLMQualitySettings = Field(default_factory=LLMQualitySettings)
+    #: When false, no provider whose endpoint is off this machine is built or probed (enforced in the registry).
+    allow_remote: bool = True
 
     def is_local(self, provider: str) -> bool:
         """Whether ``provider``'s endpoint is on this machine (``base_url=None`` is the remote official one)."""
@@ -356,6 +358,8 @@ class AssistantSettings(_Section):
     context_max_chars: int = Field(default=12000, ge=1000, le=100_000)
     remote_token_budget: int = Field(default=200_000, ge=0, le=10_000_000)
     compact_tools: Literal["auto", "on", "off"] = "auto"
+    cost_guard_usd: float = Field(default=1.0, ge=0)
+    monthly_cap_usd: float | None = Field(default=None, ge=0)
 
 
 class Settings(_Section):

@@ -28,8 +28,11 @@ import { clearDetails, markStagedDetails, renderHighlights, showDetails, syncDet
 import { cancelRelated, renderRelatedBadges, scheduleRelated } from "./related.js";
 import { wireSaveDialog } from "./savedialog.js";
 import { onSettingsHistory, registerSection, wireSettings } from "./settings.js";
+import { initSetup, wireSetup } from "./setup.js";
 import { activeSelection, store } from "./store.js";
 import { onFocusChanged, onNetworkChanged, onNetworkEdited, refreshRows, restoreViewMode, syncScopeControls, tableVisible, wireTable } from "./table.js";
+import { tourEvent } from "./tour.js";
+import { startTourFromUrl, wireTourStart } from "./tourstart.js";
 import { wireDetailsPanel } from "./detailspanel.js";
 import { wireTooltip } from "./tooltip.js";
 import { onWizardJob, wireWizard } from "./wizard.js";
@@ -282,7 +285,7 @@ async function boot() {
   registerEditCommands();
   wirePalette({ onError: whenError, onRunError: runError });
   wireActionForm();
-  wireStore(); wirePanels(); wireFilter(); wireSide(); wireTable(); wireHandles(); wireTooltip(); wireDetailsPanel(); wireHeader(); wireHistory(); wireMapButtons(); wireJobs(); wireWizard(); wireLLM(); wireSettings(); wireIssues(); wireEdits(); wireSaveDialog(); wireSelectionPanel(); wireAssistant();
+  wireStore(); wirePanels(); wireFilter(); wireSide(); wireTable(); wireHandles(); wireTooltip(); wireDetailsPanel(); wireHeader(); wireHistory(); wireMapButtons(); wireJobs(); wireWizard(); wireLLM(); wireSettings(); wireIssues(); wireEdits(); wireSaveDialog(); wireSelectionPanel(); wireAssistant(); wireSetup(); wireTourStart();
   registerIssueLayer(); // after wireStore: the layerSeq subscription that renders Overlays is in place
   registerSection("llm", "Language models", "llm-panel", () => renderLLMPanel());
   registerAssistantSettings();
@@ -295,6 +298,9 @@ async function boot() {
   loadPlugins().catch(e => toast(`Plugins: ${e.message}`)); // not awaited: a slow plugin never delays the map
   onLLMSelected(() => loadAssistant()); // the Assistant's note and usage name the chosen model: re-read them now
   refreshLLM().catch(e => toast(e.message));
+  // A tour-only Workbench's tab (/?tour=click) starts the click tour; otherwise, on first launch, the setup wizard
+  // opens over the start screen.
+  if (!startTourFromUrl()) initSetup().catch(e => toast(`Setup: ${e.message}`));
   loadAssistant();
   if (history.entries.length) showEntry(history.entries[history.entries.length - 1]);
   // Subscribe now, not on map load, so job/history events are never missed. Until the map is ready a
@@ -306,6 +312,7 @@ async function boot() {
     state: e => { if (mapReady) onState(e.state); else store.set({ server: e.state }); },
     history: e => { showEntry(e.entry); rememberRecent(e.entry); onHistoryEntry(e.entry); onSettingsHistory(e.entry);
       onSettingChanged(e.entry).catch(err => toast(err.message)); hub.emit("core.history", e.entry);
+      if (e.entry.ok) tourEvent({ history: e.entry.action.type }); // a running tour's doing step may finish on it
     },
     navigate: e => { if (mapReady) onNavigate(e); },
     job: e => { onJob(e.job); onEditJob(e.job); onWizardJob(e.job); onLLMJob(e.job); hub.emit("core.job", e.job); },

@@ -982,7 +982,7 @@ def test_settings_switches_save_what_is_on_screen_and_list_only_offerable_action
 ICON_NAMES = [
     "undo", "redo", "gear", "terminal", "code", "save", "folder-open", "play", "download", "check-circle",
     "alert-triangle", "x-circle", "circle", "filter", "x", "chevron-down", "layers", "crosshair", "grip", "life-buoy",
-    "target", "sparkles",
+    "target", "sparkles", "skip-forward", "arrow-right", "mouse-pointer-click",
 ]  # fmt: skip
 
 
@@ -1302,6 +1302,15 @@ def test_recent_entries_keep_newest_first_and_cap_at_three(node_module):
 def test_recent_entries_dedupe_by_path_keeping_the_newest(node_module):
     stored = [{"source": "/a", "label": "first"}, {"source": "/b", "label": "b"}, {"source": "/a", "label": "older"}]
     assert recent_entries(node_module, stored) == [{"label": "first", "path": "/a"}, {"label": "b", "path": "/b"}]
+
+
+def test_recent_entries_leave_out_the_click_tour_copy(node_module):
+    stored = [
+        {"source": "/var/folders/x/T/netstead-tour-ab12/leavenworth", "label": "Leavenworth (tour)"},
+        {"source": "C:\\Temp\\netstead-tour-cd34\\leavenworth", "label": "Leavenworth (tour)"},
+        {"source": "/data/netstead-tours-notes/net", "label": "mine"},
+    ]
+    assert recent_entries(node_module, stored) == [{"label": "mine", "path": "/data/netstead-tours-notes/net"}]
 
 
 def test_recent_entries_tolerate_garbage(node_module):
@@ -1890,3 +1899,367 @@ def test_the_assistant_privacy_summary_is_one_line_with_the_detail_apart(node_mo
     assert local["line"].startswith("Runs on ollama · qwen2.5:7b;") and "on this machine" in local["detail"]
     assert "nothing beyond your question" in local["detail"] and "compact tool set (2 tools" in local["detail"]
     assert error == {"line": "no provider", "detail": ""}
+
+
+# ---- setupmodel.js: the first-run setup wizard's pure decisions
+
+_SETUP_VALUES = (
+    "{llm: {allow_remote: true, quality: {project_context: 'auto'}},"
+    " assistant: {cost_guard_usd: 1.0, monthly_cap_usd: null},"
+    " io: {allowed_roots: [], default_format: 'parquet', spec_version: '0.95'}}"
+)
+
+
+def test_setup_steps_are_welcome_ai_settings_tour(node_module):
+    assert node_module("setupmodel.js", ["STEPS"], "STEPS") == ["welcome", "ai", "settings", "tour"]
+
+
+def test_setup_ai_path_follows_the_probe(node_module):
+    probes = [
+        "{container: 'podman', ollama: {installed: false, running: false}}",
+        "{container: null, ollama: {installed: true, running: true}}",
+        "{container: null, ollama: {installed: true, running: false}}",
+        "{container: null, ollama: {installed: false, running: false}}",
+        "{container: 'docker', ollama: {installed: false, running: true}}",
+    ]
+    expr = "[" + ", ".join(f"aiPath({p})" for p in probes) + "]"
+    assert node_module("setupmodel.js", ["aiPath"], expr) == [
+        "container",
+        "ollama-running",
+        "ollama-stopped",
+        "ollama-missing",
+        "ollama-running",  # a container that already reaches Ollama on the host
+    ]
+
+
+def test_setup_initial_answers_read_the_settings(node_module):
+    got = node_module("setupmodel.js", ["initialAnswers"], f"initialAnswers({_SETUP_VALUES})")
+    assert got == {
+        "allowRemote": True,
+        "projectContext": "auto",
+        "costGuardUsd": 1.0,
+        "monthlyCapUsd": None,
+        "format": "parquet",
+        "spec": "0.95",
+    }
+
+
+def test_setup_writes_only_the_changed_settings(node_module):
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        " return [settingWrites(a, {...a}), settingWrites(a, {...a, allowRemote: false}),"
+        " settingWrites(a, {...a, format: 'csv', monthlyCapUsd: 20})]; })()"
+    )
+    none, one, two = node_module("setupmodel.js", ["initialAnswers", "settingWrites"], expr)
+    assert none == []
+    assert one == [{"key": "llm.allow_remote", "value": False}]
+    assert two == [
+        {"key": "assistant.monthly_cap_usd", "value": 20},
+        {"key": "io.default_format", "value": "csv"},
+    ]
+
+
+def test_setup_never_writes_the_allowed_folders(node_module):
+    # The action API refuses io.allowed_roots at every scope: the wizard shows them and `netstead setup` changes them.
+    expr = (
+        f"(() => {{ const v = {_SETUP_VALUES}; const a = initialAnswers(v);"
+        " return settingWrites(a, {...a, roots: ['/data']}); })()"
+    )
+    assert node_module("setupmodel.js", ["initialAnswers", "settingWrites"], expr) == []
+
+
+_SETUP_FN = ["initialAnswers", "settingWrites", "selectionWrite", "withAIDefault"]
+
+
+def test_setup_rerun_without_changes_writes_nothing(node_module):
+    # A user on qwen3:8b with cloud allowed clicks through every step: no [select], no allow_remote, nothing.
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        " const after = withAIDefault(a, {aiChanged: false, aiChoice: 'local'});"
+        " return {settings: settingWrites(a, after),"
+        "  select: selectionWrite({provider: 'ollama', model: 'qwen3:8b'},"
+        "   {provider: 'ollama', model: 'qwen3:4b'}, false)};"
+        " })()"
+    )
+    assert node_module("setupmodel.js", _SETUP_FN, expr) == {"settings": [], "select": None}
+
+
+def test_setup_first_run_or_changed_ai_step_writes_its_defaults(node_module):
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        " const after = withAIDefault(a, {aiChanged: true, aiChoice: 'local'});"
+        " return {settings: settingWrites(a, after),"
+        "  select: selectionWrite({provider: 'stub', model: null}, {provider: 'ollama', model: 'qwen3:4b'}, true)};"
+        " })()"
+    )
+    assert node_module("setupmodel.js", _SETUP_FN, expr) == {
+        "settings": [{"key": "llm.allow_remote", "value": False}],
+        "select": {"provider": "ollama", "model": "qwen3:4b"},
+    }
+
+
+_SETUP_RUN = ["initialAnswers", "settingWrites", "selectionWrite", "withAIDefault", "aiStepChanged", "isFreshInstall"]
+
+
+def _click_through(node_module, *, state, select, saved_choice, choice, provider=None):
+    # What a user who clicks Next through every step writes: the Settings step's writes and the [select] write.
+    expr = (
+        f"(() => {{ const a = initialAnswers({_SETUP_VALUES});"
+        f" const fresh = isFreshInstall({state}, {saved_choice});"
+        f" const changed = aiStepChanged({{fresh, savedChoice: {saved_choice}, choice: {choice},"
+        f"  savedProvider: {select}.provider, provider: {provider or 'null'}}});"
+        f" const after = withAIDefault(a, {{aiChanged: changed, aiChoice: {choice}}});"
+        " return {fresh, settings: settingWrites(a, after),"
+        f"  select: selectionWrite({select}, {{provider: 'ollama', model: 'qwen3:4b'}}, changed)}}; }})()"
+    )
+    return node_module("setupmodel.js", _SETUP_RUN, expr)
+
+
+def test_setup_upgrader_clicking_through_writes_nothing(node_module):
+    # Configured before onboarding existed: qwen3:8b selected, allow_remote true, no onboarding state.
+    got = _click_through(
+        node_module,
+        state="null",
+        select="{provider: 'ollama', model: 'qwen3:8b'}",
+        saved_choice="'local'",
+        choice="'local'",
+    )
+    assert got == {"fresh": False, "settings": [], "select": None}
+
+
+def test_setup_upgrader_on_a_cloud_model_clicking_through_writes_nothing(node_module):
+    expr = (
+        "aiStepChanged({fresh: isFreshInstall(null, 'cloud'), savedChoice: 'cloud', choice: 'cloud',"
+        " savedProvider: 'anthropic', provider: 'anthropic'})"
+    )
+    assert node_module("setupmodel.js", _SETUP_RUN, expr) is False
+
+
+def test_setup_true_first_run_writes_the_recommendation(node_module):
+    # No onboarding state and no model chosen (the stub): the preselected local model and its defaults are saved.
+    got = _click_through(
+        node_module, state="null", select="{provider: 'stub', model: null}", saved_choice="null", choice="'local'"
+    )
+    assert got == {
+        "fresh": True,
+        "settings": [{"key": "llm.allow_remote", "value": False}],
+        "select": {"provider": "ollama", "model": "qwen3:4b"},
+    }
+
+
+def test_setup_ai_step_changed_compares_with_the_saved_answer(node_module):
+    cases = [
+        "{fresh: false, savedChoice: null, choice: 'none'}",  # Not now on a stub: same as before
+        "{fresh: false, savedChoice: null, choice: null}",
+        "{fresh: false, savedChoice: 'local', choice: 'cloud', provider: 'anthropic'}",
+        "{fresh: false, savedChoice: 'cloud', choice: 'cloud', savedProvider: 'anthropic', provider: 'openai'}",
+        "{fresh: true, savedChoice: null, choice: 'none'}",
+    ]
+    expr = "[" + ", ".join(f"aiStepChanged({c})" for c in cases) + "]"
+    assert node_module("setupmodel.js", ["aiStepChanged"], expr) == [False, False, True, True, True]
+    expr = (
+        "[isFreshInstall(null, null), isFreshInstall({setup: null}, null), isFreshInstall(null, 'local'),"
+        " isFreshInstall({setup: 'skipped'}, null)]"
+    )
+    assert node_module("setupmodel.js", ["isFreshInstall"], expr) == [True, True, False, False]
+
+
+def test_setup_select_is_written_only_when_it_differs(node_module):
+    expr = (
+        "[selectionWrite({provider: 'anthropic', model: 'claude-opus-5-5'},"
+        "  {provider: 'anthropic', model: 'claude-opus-5-5'}, true),"
+        " selectionWrite({provider: 'anthropic', model: null}, null, true)]"
+    )
+    assert node_module("setupmodel.js", ["selectionWrite"], expr) == [None, None]
+
+
+def test_setup_ai_default_turns_cloud_on_only_when_off(node_module):
+    expr = (
+        "[withAIDefault({allowRemote: false, projectContext: 'auto'}, {aiChanged: true, aiChoice: 'cloud'}),"
+        " withAIDefault({allowRemote: true, projectContext: 'on'}, {aiChanged: true, aiChoice: 'cloud'}),"
+        " withAIDefault({allowRemote: true, projectContext: 'on'},"
+        "  {aiChanged: true, aiChoice: 'gateway', baseUrl: 'http://127.0.0.1:4000/v1'})]"
+    )
+    assert node_module("setupmodel.js", ["withAIDefault"], expr) == [
+        {"allowRemote": True, "projectContext": "auto"},
+        {"allowRemote": True, "projectContext": "on"},
+        {"allowRemote": True, "projectContext": "on"},
+    ]
+
+
+def test_setup_test_connection_says_where_cloud_turns_on(node_module):
+    expr = (
+        "[remoteOffText(false, {provider: 'anthropic', local: false}), remoteOffText(true, {local: false}),"
+        " remoteOffText(false, {local: true}), remoteOffText(false, null)]"
+    )
+    off, *rest = node_module("setupmodel.js", ["remoteOffText"], expr)
+    assert "turn them on in the next step" in off
+    assert rest == [None, None, None]
+
+
+def test_setup_asks_about_spending_only_after_a_cloud_provider(node_module):
+    expr = (
+        "[showSpending({allowRemote: true}, 'remote'), showSpending({allowRemote: true}, 'local'),"
+        " showSpending({allowRemote: true}, null), showSpending({allowRemote: false}, 'remote')]"
+    )
+    assert node_module("setupmodel.js", ["showSpending"], expr) == [True, False, False, False]
+
+
+def test_setup_allow_remote_default_follows_the_ai_choice(node_module):
+    expr = (
+        "[allowRemoteFor('none'), allowRemoteFor('local'), allowRemoteFor('cloud'),"
+        " allowRemoteFor('gateway', 'http://127.0.0.1:4000/v1'), allowRemoteFor('gateway', 'https://llm.agency.gov/v1'),"
+        " allowRemoteFor(null)]"
+    )
+    assert node_module("setupmodel.js", ["allowRemoteFor"], expr) == [False, False, True, None, True, None]
+
+
+def test_setup_what_may_leave_maps_to_two_settings(node_module):
+    expr = (
+        "[leaveChoice({allowRemote: false, projectContext: 'on'}),"
+        " leaveChoice({allowRemote: true, projectContext: 'on'}),"
+        " leaveChoice({allowRemote: true, projectContext: 'auto'}),"
+        " withLeaveChoice({allowRemote: true, projectContext: 'on'}, 'requests'),"
+        " withLeaveChoice({allowRemote: true, projectContext: 'off'}, 'notes'),"
+        " withLeaveChoice({allowRemote: true, projectContext: 'off'}, 'nothing')]"
+    )
+    got = node_module("setupmodel.js", ["leaveChoice", "withLeaveChoice"], expr)
+    assert got[:3] == ["nothing", "notes", "requests"]
+    assert got[3] == {"allowRemote": True, "projectContext": "auto"}
+    assert got[4] == {"allowRemote": True, "projectContext": "on"}
+    assert got[5] == {"allowRemote": False, "projectContext": "off"}
+
+
+def test_setup_opens_on_first_launch_only(node_module):
+    cases = [
+        "{state: {setup: 'done'}, writable: true, exposed: false}",
+        "{state: {setup: 'skipped'}, writable: true, exposed: false}",
+        "{state: {setup: 'waiting', waiting_on: 'ollama'}, writable: true, exposed: false}",
+        "{state: null, writable: true, exposed: false}",
+        "{state: {setup: null}, writable: true, exposed: false}",
+        "{state: null, writable: false, exposed: true}",
+        "{state: null, writable: false, exposed: false}",
+    ]
+    expr = "[" + ", ".join(f"shouldOpen({c})" for c in cases) + "]"
+    assert node_module("setupmodel.js", ["shouldOpen"], expr) == [
+        None,
+        None,
+        None,
+        "wizard",
+        "wizard",  # closed part way: reopen where they were
+        "notice",
+        "wizard",
+    ]
+
+
+def test_setup_waiting_text_for_the_robot(node_module):
+    expr = (
+        "[waitingText({setup: 'waiting', waiting_on: 'ollama'}), waitingText({setup: 'waiting', waiting_on: 'key'}),"
+        " waitingText({setup: 'done', waiting_on: null}), waitingText(null)]"
+    )
+    assert node_module("setupmodel.js", ["waitingText"], expr) == [
+        "Waiting on IT to install Ollama",
+        "Waiting on an API key",
+        None,
+        None,
+    ]
+
+
+def test_setup_container_base_url(node_module):
+    expr = "[containerBaseUrl('podman'), containerBaseUrl('docker')]"
+    assert node_module("setupmodel.js", ["containerBaseUrl"], expr) == [
+        "http://host.containers.internal:11434",
+        "http://host.docker.internal:11434",
+    ]
+
+
+def test_setup_robot_tooltip_appends_the_waiting_text(node_module):
+    expr = "llmStatus({provider: 'stub', waiting: 'Waiting on an API key'}).text"
+    got = node_module("llmstatus.js", ["llmStatus"], expr)
+    assert got == "Language model: Offline (pattern) — offline pattern parser only. Waiting on an API key."
+
+
+# --- the spotlight tour (tourmodel.js, tourclick.js) ---
+
+_TOUR_STEPS = (
+    "[{id: 'a', target: 'a', text: 'A', finish: 'next'},"
+    " {id: 'b', target: 'b', text: 'B', finish: {hub: 'core.details_shown'}},"
+    " {id: 'c', target: 'c', text: 'C', finish: {history: ['x.made', 'undo_edit']}},"
+    " {id: 'd', target: 'd', text: 'D', finish: {history: 'style'}}]"
+)
+_TOUR = ["start", "advance", "skip", "onEvent", "persisted", "resumeIndex"]
+
+
+def test_tour_on_event_advances_only_on_the_matching_event(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS}, 1);"
+        " return [onEvent(s, {hub: 'core.other'}).index, onEvent(s, {history: 'core.details_shown'}).index,"
+        " onEvent(s, {hub: 'core.details_shown'}).index, onEvent(start("
+        f"{_TOUR_STEPS}, 3), {{history: 'style'}}).status]; }})()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [1, 1, 2, "done"]
+
+
+def test_tour_history_list_matches_either_type(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS}, 2);"
+        " return [onEvent(s, {history: 'x.made'}).index, onEvent(s, {history: 'undo_edit'}).index,"
+        " onEvent(s, {history: 'edit_cells'}).index]; })()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [3, 3, 2]
+
+
+def test_tour_next_steps_ignore_events(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS});"
+        " return [onEvent(s, {hub: 'core.details_shown'}).index, onEvent(s, {history: 'style'}).index,"
+        " advance(s).index]; })()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [0, 0, 1]
+
+
+def test_tour_persisted_and_resume(node_module):
+    expr = (
+        f"(() => {{ const s = start({_TOUR_STEPS}, 3);"
+        " return [persisted(s), persisted(advance(s)), persisted(skip(s)), skip(s).status,"
+        " resumeIndex('step:3'), resumeIndex('done'), resumeIndex('skipped'), resumeIndex(null),"
+        f" start({_TOUR_STEPS}, 9).index, onEvent(skip(s), {{history: 'style'}}).status]; }})()"
+    )
+    assert node_module("tourmodel.js", _TOUR, expr) == [
+        "step:3",
+        "done",
+        "skipped",
+        "skipped",
+        3,
+        0,
+        0,
+        0,
+        0,
+        "skipped",
+    ]
+
+
+def test_tour_click_tour_has_the_eight_steps(node_module):
+    steps = node_module("tourclick.js", ["CLICK_TOUR"], "CLICK_TOUR")
+    assert [s["id"] for s in steps] == ["map", "layers", "details", "edit", "changes", "validate", "card", "next"]
+    for s in steps:
+        assert "\n" not in s["text"] and len(s["text"]) <= 120, s["id"]
+        assert s["target"]
+    finish = {s["id"]: s["finish"] for s in steps}
+    assert finish == {
+        "map": "next",
+        "layers": {"history": "style"},
+        "details": {"hub": "core.details_shown"},
+        "edit": {"history": "edit_cells"},
+        "changes": "next",
+        "validate": {"history": "run_validation"},
+        "card": {"history": ["project_cards.card_from_changes", "undo_edit"]},
+        "next": "next",
+    }
+
+
+def test_tour_card_step_names_only_discarding_without_the_cards_plugin(node_module):
+    expr = "[clickTour({cards: true}), clickTour({cards: false})].map(t => t.find(s => s.id === 'card').text)"
+    with_cards, without = node_module("tourclick.js", ["clickTour"], expr)
+    assert "a card" in with_cards
+    assert "a card" not in without and "discard" in without

@@ -302,16 +302,19 @@
   #net-select { background:#0c0e12; color:var(--ink); border:1px solid var(--edge); border-radius:8px;
                 padding:7px 8px; max-width:180px; }
   /* the Open menu: recents (label; the path is the title), a rule, Browse / import… */
-  #open-wrap { position:relative; }
+  #open-wrap, #help-wrap { position:relative; }
   #open-wizard { width:auto; padding:0 6px; gap:2px; }
   #open-wizard .caret { margin:0; display:flex; }
   #open-wizard .caret svg { width:12px; height:12px; }
-  #open-menu { position:absolute; top:calc(100% + 4px); left:0; z-index:7; min-width:220px; max-width:360px; padding:6px;
+  #open-menu, #help-menu { position:absolute; top:calc(100% + 4px); left:0; z-index:7; min-width:220px; max-width:360px; padding:6px;
                background:rgba(23,26,33,.98); border:1px solid var(--edge); border-radius:10px; }
-  #open-menu [role="menuitem"] { display:block; width:100%; text-align:left; background:none; color:var(--ink);
+  #help-menu { left:auto; right:0; min-width:200px; }  /* the Help menu sits at the right edge */
+  #open-menu [role="menuitem"], #help-menu [role="menuitem"] { display:block; box-sizing:border-box; width:100%;
+               text-align:left; background:none; color:var(--ink); text-decoration:none;
                font-weight:500; font-size:13px; padding:7px 10px; border-radius:6px; overflow:hidden;
                text-overflow:ellipsis; white-space:nowrap; }
-  #open-menu [role="menuitem"]:hover, #open-menu [role="menuitem"]:focus-visible { background:#20242e; outline:none; }
+  #open-menu [role="menuitem"]:hover, #open-menu [role="menuitem"]:focus-visible,
+  #help-menu [role="menuitem"]:hover, #help-menu [role="menuitem"]:focus-visible { background:#20242e; outline:none; }
   #open-menu .empty { display:block; padding:6px 10px; font-size:12px; }
   .menu-sep { height:1px; margin:6px 4px; background:var(--edge); }
   /* the validity light: grey = unknown, amber outline = stale, green / amber / red = clean / warnings / errors */
@@ -333,6 +336,34 @@
   .save-warn pre { margin:0 0 6px; white-space:pre-wrap; font:inherit; font-size:12.5px; }
   .save-accept { display:flex; align-items:center; gap:6px; font-size:13px; }
   .save-error { margin-top:8px; color:var(--to); font-size:12.5px; }
+  /* the first-run setup wizard (setup.js): a native <dialog>, a step rail on the left, icon buttons in the footer */
+  #setup { padding:0; border:0; background:none; color:var(--ink); }
+  #setup::backdrop { background:rgba(0,0,0,.55); }
+  #setup .setup-card { width:min(720px, calc(100vw - 32px)); margin:0; }
+  #setup .iconbtn { width:30px; height:30px; flex:none; backdrop-filter:none; }
+  #setup .iconbtn.info { width:22px; height:22px; border-color:transparent; background:none; }
+  #setup .iconbtn.info svg { width:15px; height:15px; }
+  .setup-layout { display:flex; min-height:0; flex:1; }
+  .setup-layout .modal-body { flex:1; min-width:0; min-height:320px; }
+  #setup-rail { list-style:none; margin:0; padding:14px 0; width:120px; flex:none; border-right:1px solid var(--edge); }
+  #setup-rail li { padding:6px 14px; color:var(--muted); font-size:13px; border-left:2px solid transparent; }
+  #setup-rail li[aria-current] { color:var(--ink); font-weight:600; border-left-color:var(--accent); }
+  .setup-line { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:0 0 10px; font-size:13.5px; }
+  .setup-unlocks { border-collapse:collapse; font-size:12.5px; }
+  .setup-unlocks th { text-align:left; padding:6px 12px 6px 0; white-space:nowrap; vertical-align:top; }
+  .setup-unlocks td { padding:6px 0; color:var(--muted); }
+  .setup-choices { border:0; padding:0; margin:0 0 12px; display:flex; flex-direction:column; gap:6px; font-size:13px; }
+  .setup-pane { margin-top:6px; }
+  #setup input:not([type=radio]), #setup select, #setup textarea { background:#0c0e12; color:var(--ink);
+               border:1px solid var(--edge); border-radius:6px; padding:6px 8px; font-size:13px; }
+  #setup-note-text { width:100%; box-sizing:border-box; resize:vertical; font:12px/1.45 ui-monospace,monospace; }
+  .setup-roots { display:flex; align-items:flex-start; gap:6px; }
+  #setup-roots { list-style:none; margin:0; padding:0; flex:1; font-size:12.5px; }
+  #setup-roots li { display:flex; align-items:center; gap:6px; min-height:30px; }
+  #setup-back { margin-right:auto; }  /* Back on the left; Skip and Next on the right */
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0);
+             white-space:nowrap; border:0; }
+  #toast .iconbtn { display:inline-flex; width:26px; height:26px; margin-left:8px; vertical-align:middle; background:none; }
   footer#history { grid-column:1 / -1; grid-row:3; display:flex; align-items:center; gap:10px; padding:6px 16px; min-width:0;
                    background:var(--panel); border-top:1px solid var(--edge); font-size:12px; color:var(--muted); }
   #hist-py { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink);
@@ -650,3 +681,24 @@
   .pcount.warn { background:var(--accent); color:#1b1206; }
   .pcount.warn:empty { padding:0; width:9px; height:9px; }
   .pcount.error { background:rgb(224,82,77); color:#fff; }
+  /* the spotlight tour (tour.js): a cut-out whose shadow dims the page (clicks pass through to the page), and a bubble
+     in the tooltip's style; the toast stays above it */
+  #tour .tour-hole { position:fixed; z-index:1000; pointer-events:none; border-radius:8px;
+                     box-shadow:0 0 0 2px var(--accent), 0 0 0 100vmax rgba(0,0,0,.55);
+                     transition:left .2s ease, top .2s ease, width .2s ease, height .2s ease; }
+  #tour.no-target .tour-hole { box-shadow:0 0 0 100vmax rgba(0,0,0,.55); }
+  #tour.still .tour-hole { transition:none; }
+  @media (prefers-reduced-motion: reduce) { #tour .tour-hole { transition:none; } }
+  #tour .tour-bubble { position:fixed; left:0; top:0; z-index:1001; width:min(300px, calc(100vw - 16px));
+                       background:#11151a; color:var(--ink); border:1px solid var(--edge); border-radius:8px;
+                       padding:10px 12px 6px; font-size:13px; line-height:1.4; box-shadow:0 6px 24px rgba(0,0,0,.45); }
+  #tour .tour-bubble:focus { outline:none; }
+  #tour .tour-bubble:focus-visible { outline:2px solid var(--hl); outline-offset:2px; }
+  #tour .tour-bubble p { margin:0 0 6px; }
+  #tour .tour-foot { display:flex; align-items:center; gap:6px; }
+  #tour .tour-btns { margin-left:auto; display:flex; gap:4px; }
+  #tour .iconbtn { width:30px; height:30px; background:none; backdrop-filter:none; }
+  #tour .iconbtn:hover { background:#20242e; }
+  #tour .tour-info { display:inline-flex; width:22px; height:22px; vertical-align:middle; }
+  #tour .tour-info svg { width:14px; height:14px; }
+  body:has(#tour) #toast { z-index:1002; }

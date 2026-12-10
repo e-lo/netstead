@@ -54,6 +54,10 @@ netstead doctor
 
 That should report all green. If anything fails, [file a beta-feedback issue](#how-to-report) with the doctor output.
 
+Then run `netstead setup` (optional). It checks which language model this machine can run, asks four settings
+questions and saves only what you change. The Workbench opens the same setup the first time you start it, and its
+Help menu (the life-buoy) has Run setup again and a click tour on a copy of the sample network.
+
 ## Try it on the bundled fixture
 
 A small real network (Leavenworth, WA — the whole city, OSM-derived) ships in the wheel so you can try things without finding data:

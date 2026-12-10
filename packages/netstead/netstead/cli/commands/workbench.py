@@ -7,6 +7,8 @@ aliases that call :func:`run_workbench` (the old standalone apps were removed in
 from __future__ import annotations
 
 import ipaddress
+import shutil
+import signal
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,8 +29,48 @@ def run_workbench(
     basemap: str | None = None,
     host: str | None = None,
     port: int | None = None,
+    tour: bool = False,
 ) -> None:
-    """Build a session from settings + flag overrides, open ``sources``, and serve it (blocks)."""
+    """Build a session from settings + flag overrides, open ``sources``, and serve it (blocks).
+
+    ``tour``: a tour-only Workbench instead (``/api/setup/tour/start`` starts one when a network is open). It binds
+    127.0.0.1, opens a copy of the bundled Leavenworth network from a temporary folder, exits once no browser tab
+    has been connected for ``TOUR_IDLE_S`` seconds, and removes that folder as it exits.
+    """
+    if tour and sources:
+        typer.echo("error: --tour opens its own sample network; name no sources with it", err=True)
+        raise typer.Exit(2)
+    if not tour:
+        _serve_workbench(sources, provider=provider, model=model, basemap=basemap, host=host, port=port)
+        return
+    from netstead.setup.tour import make_tour_folder
+
+    folder = make_tour_folder()
+    # uvicorn re-raises a SIGTERM after shutting down; as SystemExit it still lets the folder be removed below.
+    previous = signal.signal(signal.SIGTERM, _exit_on_sigterm)
+    try:
+        _serve_workbench(
+            [], provider=provider, model=model, basemap=basemap, host="127.0.0.1", port=port, tour_folder=folder
+        )
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _exit_on_sigterm(signum: int, frame: object) -> None:
+    raise SystemExit(128 + signum)
+
+
+def _serve_workbench(
+    sources: Sequence[str],
+    *,
+    provider: str | None,
+    model: str | None,
+    basemap: str | None,
+    host: str | None,
+    port: int | None,
+    tour_folder: Path | None = None,
+) -> None:
     from netstead import workbench
     from netstead.config import SettingsError, load_settings
     from netstead.workbench.actions import OpenNetwork
@@ -56,6 +98,8 @@ def run_workbench(
             continue
         trusted.append(path)
         to_open.append(local_locator(source, path))  # keeps a duckdb:// format hint
+    if tour_folder is not None:
+        trusted.append(str(tour_folder))
     try:
         # Sources named on the command line are trusted: allow exactly those paths for this session.
         # Widen the roots *before* building the one Session, so plugins are discovered and loaded once.
@@ -69,12 +113,16 @@ def run_workbench(
     except SettingsError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from exc
-    for source in to_open:
-        try:
+    try:
+        for source in to_open:
             session.dispatch(OpenNetwork(source=source))
-        except workbench.ActionError as exc:
-            typer.echo(f"error: {exc}", err=True)
-            raise typer.Exit(1) from exc
+        if tour_folder is not None:
+            from netstead.setup.tour import open_tour
+
+            session.tour = open_tour(session, tour_folder)
+    except workbench.ActionError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from exc
     from netstead.workbench.server import is_loopback_host
 
     app_settings = session.settings.app
@@ -88,7 +136,12 @@ def run_workbench(
         )
     opened = ", ".join(session.registry.ids()) or "none (open one from the header)"
     typer.echo(f"Netstead Workbench on http://{app_settings.host}:{app_settings.port}  (networks: {opened})")
-    workbench.serve(session)
+    if tour_folder is None:
+        workbench.serve(session)
+    else:
+        from netstead.setup.tour import TOUR_IDLE_S
+
+        workbench.serve(session, idle_s=TOUR_IDLE_S)
 
 
 _SET_ROOTS_HINT = (
@@ -171,6 +224,12 @@ def register(app: typer.Typer) -> None:
         basemap: str = typer.Option(None, "--basemap", help="Basemap: positron | esri (default: settings)."),
         host: str = typer.Option(None, "--host", help="Bind host (default: settings, 127.0.0.1)."),
         port: int = typer.Option(None, "--port", help="Bind port (default: settings, 8850)."),
+        tour: bool = typer.Option(
+            False,
+            "--tour",
+            help="Serve a tour-only Workbench on 127.0.0.1: a copy of the sample network for the click tour, "
+            "stopped once its browser tab has been closed for a minute.",
+        ),
     ) -> None:
         """Serve the Netstead Workbench: open, inspect, and select on GMNS networks in the browser."""
-        run_workbench(sources or [], provider=provider, model=model, basemap=basemap, host=host, port=port)
+        run_workbench(sources or [], provider=provider, model=model, basemap=basemap, host=host, port=port, tour=tour)
