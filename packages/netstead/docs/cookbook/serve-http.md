@@ -193,18 +193,20 @@ Interactive OpenAPI at `http://127.0.0.1:8000/docs`.
     auth: { kind: none }
     ```
 
-??? note "Docker"
-    The repo ships a server image definition at `packages/netstead/Dockerfile` (plus `docker-compose.example.yml` beside it). Build it from the repo root — the build needs both workspace packages — and mount your config and data:
+??? note "Container image (Podman or Docker)"
+    The repo ships a server image definition at `packages/netstead/Dockerfile` (plus `docker-compose.example.yml` beside it). Build it from the repo root — the build needs both workspace packages — and mount your config and data. The examples use Podman; `docker` takes the same arguments.
 
     ```bash
-    docker build -f packages/netstead/Dockerfile -t netstead-server .
-    docker run --rm -p 8000:8000 \
+    podman build -f packages/netstead/Dockerfile -t netstead-server .
+    podman run --rm -p 8000:8000 \
         -v $(pwd)/server.yaml:/etc/netstead/config.yml:ro \
         -v $(pwd)/data:/data:ro \
-        netstead-server
+        localhost/netstead-server
     ```
 
-    A prebuilt `ghcr.io` image is not published yet (tracked in [#104](https://github.com/e-lo/netstead/issues/104)). Alternatively, `pip install` into your own image and copy the config alongside:
+    With `auth.kind: bearer` (the default), put the token in the config file under `auth.token`; the server does not read it from the environment. The compose example runs with `podman compose up -d` or `docker compose up -d`.
+
+    There is no prebuilt image to pull; build it yourself as above. Alternatively, `pip install` into your own image and copy the config alongside:
 
     ```dockerfile
     FROM python:3.12-slim

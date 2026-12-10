@@ -11,20 +11,21 @@
 # What it does NOT ship:
 #   - Your network data. Mount it at /data, point --config at it.
 #   - TLS termination. Put this behind your own reverse proxy.
-#   - Auth secrets. Pass via env or mounted config.
+#   - Auth secrets. Put the bearer token in the mounted config
+#     (auth.token); the server does not read it from the environment.
 #
-# Run:
-#   docker run --rm -p 8000:8000 \
+# Build and run with Podman (docker takes the same arguments). No
+# prebuilt image is published; build it from the REPO ROOT, since the
+# build needs both packages/corral and packages/netstead:
+#
+#   podman build -f packages/netstead/Dockerfile -t netstead-server .
+#   podman run --rm -p 8000:8000 \
 #       -v $(pwd)/config.yml:/etc/netstead/config.yml:ro \
 #       -v $(pwd)/data:/data:ro \
-#       ghcr.io/e-lo/netstead:latest
+#       localhost/netstead-server
 #
-# Compose example: docker-compose.example.yml (next to this file).
-#
-# Build context: this file is in packages/netstead/ but the build needs
-# both packages/corral and packages/netstead (workspace install). CI
-# builds with `docker build -f packages/netstead/Dockerfile .` from the
-# REPO ROOT so both subtrees are in scope.
+# Compose example: docker-compose.example.yml (next to this file); it
+# runs with `podman compose` or `docker compose`.
 
 FROM python:3.13-slim AS builder
 
@@ -47,12 +48,15 @@ WORKDIR /build
 COPY pyproject.toml uv.lock ./
 COPY packages/ ./packages/
 
-# Install BOTH packages with the extras we want shipped.
+# Install BOTH packages with the extras we want shipped. Not editable:
+# an editable install points back at /build, which the runtime stage
+# does not have, so imports would fail there. --no-sources stops uv from
+# installing dbcorral editable through netstead's workspace source.
 RUN uv venv /opt/netstead-venv \
     && uv pip install --python /opt/netstead-venv/bin/python \
-        --no-cache \
-        -e ./packages/corral \
-        -e './packages/netstead[server,mcp,clean]'
+        --no-cache --no-sources \
+        ./packages/corral \
+        './packages/netstead[server,mcp,clean]'
 
 # ---------------------------------------------------------------------------
 # Runtime stage. Slim image, no build toolchain, just the venv + binaries.
@@ -66,14 +70,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=builder /opt/netstead-venv /opt/netstead-venv
 
-# Workspace source — netstead[server] is installed as editable so it
-# resolves back to these paths at import time. Strictly we could
-# `--no-editable` the wheel install above; keeping editable matches
-# what local devs see and makes hotfixing easier in a pinch.
-COPY --from=builder /build /workspace
 ENV PATH="/opt/netstead-venv/bin:${PATH}"
 
-WORKDIR /workspace
+WORKDIR /home/netstead
 USER netstead
 
 # Standard server port. Override with --port at run time.

@@ -58,6 +58,7 @@ architecture.md and this index in the same PR.
 | [Workbench (`netstead app`)](2026-10-02-netstead-workbench-design.md) | design | 10-02 | accepted; P0, P1a, P1b, P2, P3a, P3b implemented | #211, #212, #225, #226, #227 | P2 is validate + edit, core only (the P2 plan's "Deviations" section lists what changed in review); P3 is selection verification (P3a) and the NL assistant (P3b); next: P4 Python live session. Its change-log part is superseded by the plugins design: ProjectCards move to the cards plugin |
 | [Workbench plugins](2026-10-05-workbench-plugins-design.md) | design | 10-05 | accepted; Parts 1 and 2 implemented | #222, #223 (recorded in #217) | entry-point plugin API (`netstead.workbench.plugins`); core owns the network nouns; the in-core `changes/` package is superseded |
 | [NL providers (Anthropic / OpenAI / Gemini / Ollama)](2026-10-02-nl-providers-design.md) | design | 10-02 | implemented | #211 | `qwen3:4b` default not yet tested live |
+| [Workbench layout, editing states and cards-from-changes](2026-10-26-workbench-layout-and-editing-design.md) | design | 10-26 | accepted; Phases 1–3 implemented | #259, #269, #270 | Phases 4–6 (checks, registries, fixes) re-sequenced by the chat-first scope |
 
 ### Implementation plans
 
@@ -86,6 +87,7 @@ architecture.md and this index in the same PR.
 | [Benchmarking suite](benchmarking-suite-scope.md) | 09-30 | implemented (DuckDB-only) | #197 | nightly perf regression job: [#100](https://github.com/e-lo/netstead/issues/100) |
 | [Project cards plugin (ProjectCard authoring)](2026-10-07-cards-plugin-scope.md) | 10-07 | implemented (#228, #229, #237) | #228, #229, #237 | Host API (EditingError, rollback hook, edit id, lineage, readable, compact tools); edit-log writer; transit (P6); see the scope's "Follow-ups" |
 | [Documentation assessment and refresh](2026-10-19-docs-assessment-scope.md) | 10-19 | implemented (refresh); recommendations open | — | screenshots, a Workbench quickstart, CLI and HTTP API reference pages, harness coverage of accordion blocks |
+| [Chat-first Workbench](2026-11-20-chat-first-scope.md) | 11-20 | accepted | #271 (scope only) | utterance eval, intent schema and verb lexicon first; then chat layout, proactive findings, routing and cost guard |
 
 ## In flight (not on `main` yet)
 
@@ -93,8 +95,7 @@ Records on a branch go here, then move to the tables above when they merge.
 
 | Record | Kind | Branch | Status | Notes |
 |---|---|---|---|---|
-| [Workbench layout, editing states and cards-from-changes](2026-10-26-workbench-layout-and-editing-design.md) | design | `design/workbench-layout-and-editing` | accepted | map-attached Layers & legend card, left rail, right detail panel, Staged edits, change log with selection, card dialog, checks before applying, git-repository card registries |
-| [Chat-first Workbench](2026-11-20-chat-first-scope.md) | scope | `claude/netstead-chat-first-strategy-ead784` | proposed | chat as the primary left panel (Pillar-style), routing by complexity with a cost guard, learning verb lexicon, proactive findings, `pycode:netstead`, scenarios and MCP-on-session pulled forward; re-sequences the layout design's phases |
+| — | | | | |
 
 ## Gaps to close
 
