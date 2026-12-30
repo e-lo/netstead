@@ -39,7 +39,7 @@ dependencies = [
     # ibis 12's own. Re-check when the ibis cap above moves.
     "sqlglot>=23.4,!=26.32.0,<30.18",
     "duckdb>=1.1",
-    "pyarrow>=17",
+    "pyarrow>=26.0.1",
     "fsspec>=2026.6.0",
     "rich>=13",
     "jinja2>=3.1",

@@ -116,7 +116,7 @@ dev-fixtures = [
     "osmnx>=1.9",
     "shapely>=2.0",
     "pandas>=2.2",
-    "pyarrow>=16",
+    "pyarrow>=26.0.1",
     "duckdb>=1.0",
 ]
 
